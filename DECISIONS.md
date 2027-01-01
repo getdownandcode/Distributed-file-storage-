@@ -43,3 +43,7 @@ Wrangler 4.177.0 prints a recommendation for the newer Cloudflare CLI. Wrangler 
 ## Why the demo defaults stayed the same
 
 Two passes through the same local benchmark selected different winners. The first recorded run peaked at 72.98 MiB/s with a 2 MiB target and eight uploads. The subsequent full-suite run peaked at 87.38 MiB/s with a 4 MiB target and eight uploads. The latter is the best measured setting for this machine across these trials. The UI keeps four in flight to limit memory. A stable 4 MiB profile also lets the sample data share matching boundaries across runs. Inspect the first report locally with `git show dac3efb:BENCHMARKS.md`.
+
+## Separate free hosting profile
+
+The local system remains the R2 reference implementation. [R2 setup](https://developers.cloudflare.com/r2/get-started/) requires activation and [usage above the allowance](https://developers.cloudflare.com/r2/pricing/) can cost money. The separate hosted configuration uses [SQLite Durable Objects on Workers Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) with smaller file and workspace limits. This keeps the storage experiment online without enabling R2 billing. The [hosting guide](HOSTING.md) explains access and deployment.

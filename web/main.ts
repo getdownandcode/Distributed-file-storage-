@@ -21,6 +21,11 @@ tabs.forEach(
     }),
 );
 get("#reload").onclick = dashboard;
+const hosted = location.protocol === "https:";
+if (hosted) {
+  get("#drop p").textContent =
+    "Hosted demo · 32 MiB per file · 64 MiB per workspace";
+}
 if (location.hash) {
   sessionStorage.setItem("token", decodeURIComponent(location.hash.slice(1)));
   history.replaceState(null, "", "/");
@@ -28,13 +33,18 @@ if (location.hash) {
 const token = sessionStorage.getItem("token") ?? "";
 if (token)
   document.cookie =
-    "session=" + token + "; Path=/; SameSite=Strict; Max-Age=3600";
+    "session=" +
+    token +
+    "; Path=/; SameSite=Strict; Max-Age=3600" +
+    (hosted ? "; Secure" : "");
 async function refresh() {
   const response = await fetch("/files", {
     headers: { Authorization: "Bearer " + token },
   });
   if (!response.ok) {
-    statusLine.textContent = "Open the private link printed by npm run demo.";
+    statusLine.textContent = hosted
+      ? "Private workspace. Open the link from npm run hosted:link on the owner’s Mac."
+      : "Open the private link printed by npm run demo.";
     return;
   }
   const files = (await response.json()) as {
@@ -113,6 +123,10 @@ function hash(file: File) {
 }
 async function add(file: File, fileId?: string, baseVersion = 0) {
   if (!file || choose.disabled) return;
+  if (hosted && file.size > 32 * 1024 * 1024) {
+    statusLine.textContent = "Select a file of 32 MiB or smaller.";
+    return;
+  }
   choose.disabled = true;
   statusLine.textContent = "Finding chunks…";
   try {

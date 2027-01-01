@@ -45,7 +45,7 @@ export async function publish(
 export async function runJob(
   store: Store,
   job: Job,
-  head: (hash: string) => Promise<R2Object | null>,
+  head: (hash: string) => Promise<{ size: number } | null>,
   cleanup: () => Promise<void>,
   dead = false,
 ) {

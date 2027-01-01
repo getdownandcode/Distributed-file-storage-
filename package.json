@@ -21,7 +21,11 @@
     "player": "node scripts/disk.mjs 900000000 && node scripts/player.mjs",
     "measure": "node scripts/measure.mjs benchmark && node scripts/measure.mjs movie && node scripts/measure.mjs large && node scripts/report.mjs",
     "all": "npm test && npm run smoke && npm run recovery && scripts/prepare-data && npm run player && npm run measure",
-    "ci": "npm test && npm run smoke && npm run recovery"
+    "ci": "npm test && npm run hosted:test && npm run smoke && npm run recovery",
+    "hosted:test": "node scripts/disk.mjs && vitest run --config vitest.hosted.ts",
+    "hosted:link": "node scripts/hosted.mjs link",
+    "hosted:check": "node scripts/disk.mjs && node scripts/hosted.mjs check",
+    "hosted:deploy": "npm run ci && wrangler deploy -c wrangler.hosted.json --keep-vars"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1"

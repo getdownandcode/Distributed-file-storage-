@@ -2,9 +2,14 @@
 
 Upload a movie, close the tab halfway through, and finish it later. Open a second browser to jump to a scene. Change a small part of the movie and watch how few bytes the browser sends again.
 
-This is a local learning project. Wrangler runs the Worker, D1, SQLite Durable Objects, R2 and Queues on your Mac. No Cloudflare account, deployment or paid resource is required. Keep the server on loopback and use disposable files.
+## Choose a demo
 
-## Start here
+- **[Cloudflare demo](https://distributed-file-lab.amarkerpala59.workers.dev)** runs on Workers Free. Access is private. On the owner's Mac, double-click **Open hosted demo.command** in the project folder. File bytes live in SQLite Durable Objects, with a 32 MiB limit per file and 64 MiB for the workspace. See [hosted setup](HOSTING.md).
+- **Local lab** runs the full R2 version, including the movie and 1.5 GB tests. Wrangler simulates all services locally. No cloud account is required. Use this mode for the steps below.
+
+[GitHub Actions](https://github.com/getdownandcode/Distributed-file-storage-/actions) checks both storage profiles on pushes to main and on pull requests.
+
+## Start the local lab
 
 Use Node.js 24, npm and a recent Chrome browser. The full movie tests also use FFmpeg, Python 3, curl and unzip. The scripts were tested on macOS.
 

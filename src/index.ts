@@ -7,7 +7,7 @@ export default {
       try {
         const outcome = await env.WORKSPACES.getByName(
           message.body.workspace,
-        ).processJob(message.body, batch.queue === "failed-jobs");
+        ).processJob(message.body, batch.queue.endsWith("failed-jobs"));
         if (outcome === "retry") message.retry();
         else message.ack();
       } catch (error) {
@@ -17,6 +17,9 @@ export default {
     }
   },
   async fetch(request: Request, env: Bindings) {
+    const origin = request.headers.get("Origin");
+    if (origin && origin !== new URL(request.url).origin)
+      return new Response("Cross-origin requests are blocked", { status: 403 });
     const id = crypto.randomUUID();
     const member = await authorize(request, env);
     const path = new URL(request.url).pathname;

@@ -14,7 +14,12 @@ export function byteRange(header: string | null, size: number) {
 export function content(
   range: string | null,
   file: { size: number; chunks: Chunk[]; name: string },
-  bucket: R2Bucket,
+  bucket: {
+    get(
+      key: string,
+      options: { range: { offset: number; length: number } },
+    ): Promise<{ body: ReadableStream<Uint8Array> } | null>;
+  },
   key: (hash: string) => string,
 ) {
   const bounds = byteRange(range, file.size);

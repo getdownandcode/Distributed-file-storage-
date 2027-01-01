@@ -1,3 +1,4 @@
+import { SQLiteBytes, hostedFileLimit } from "./sqlite-bytes";
 import { publish, runJob, type Job } from "./jobs";
 import { content } from "./content";
 import { DurableObject } from "cloudflare:workers";
@@ -11,6 +12,11 @@ import {
 } from "./store";
 export class WorkspaceDO extends DurableObject<Env> {
   private store = new Store(this.ctx.storage.sql);
+  private hosted =
+    "FILE_STORAGE" in this.env && this.env.FILE_STORAGE === "sqlite";
+  private bucket = this.hosted
+    ? new SQLiteBytes(this.ctx.storage)
+    : this.env.BYTES;
   private writing = new Set<string>();
   private key(hash: string) {
     return "ws/" + this.ctx.id.name + "/" + hash;
@@ -63,16 +69,19 @@ export class WorkspaceDO extends DurableObject<Env> {
     if (file && method === "GET") {
       const manifest = this.store.manifest(file[1]);
       if (file[2] === "manifest") return Response.json(manifest);
-      return content(
-        request.headers.get("Range"),
-        manifest,
-        this.env.BYTES,
-        (h) => this.key(h),
+      return content(request.headers.get("Range"), manifest, this.bucket, (h) =>
+        this.key(h),
       );
     }
     if (method === "POST" && path === "/uploads") {
       const body = await request.json<Record<string, unknown>>();
       requireInput(body, "Missing input");
+      if (this.hosted)
+        requireInput(
+          Number(body.size) <= hostedFileLimit,
+          "Hosted files must be at most 32 MiB",
+          413,
+        );
       return Response.json(this.store.create(body));
     }
     const match = path.match(
@@ -110,7 +119,7 @@ export class WorkspaceDO extends DurableObject<Env> {
     return runJob(
       this.store,
       job,
-      (h) => this.env.BYTES.head(this.key(h)),
+      (h) => this.bucket.head(this.key(h)),
       () => this.collect(),
       dead,
     );
@@ -154,7 +163,7 @@ export class WorkspaceDO extends DurableObject<Env> {
         return eligible.map((row) => row.hash);
       });
       if (keys.length) {
-        await this.env.BYTES.delete(keys.map((hash) => this.key(hash)));
+        await this.bucket.delete(keys.map((hash) => this.key(hash)));
         for (const hash of keys)
           sql.exec(
             "DELETE FROM chunks WHERE hash=? AND state='deleting'",
@@ -192,7 +201,7 @@ export class WorkspaceDO extends DurableObject<Env> {
       );
       await this.schedule();
       try {
-        await this.env.BYTES.put(this.key(hash), request.body, {
+        await this.bucket.put(this.key(hash), request.body, {
           sha256: hash,
         });
       } catch (error) {

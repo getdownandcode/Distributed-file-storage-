@@ -1,5 +1,7 @@
 # Distributed file storage
 
+These diagrams describe the full local R2 implementation. The [limited hosted profile](../HOSTING.md) uses SQLite pages for chunk bytes.
+
 ## 1. Problem
 
 A connection drops near the end of an upload. How can the browser finish without sending the entire movie again? Break it into stable pieces. Give each piece a name derived from its bytes. Ask the server which names it already has.
