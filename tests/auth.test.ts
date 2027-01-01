@@ -26,7 +26,8 @@ it("trusts only a signed, current identity", async () => {
   });
   for (const invalid of [
     "",
-    token.replace("alex", "sam"),
+    token.split(".").slice(0, 2).join(".") + ".invalid",
+    await issue("different-key", "alex", "studio"),
     await issue("test-only", "alex", "studio", 1),
   ])
     expect((await call(invalid)).status).toBe(401);

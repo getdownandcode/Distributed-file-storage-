@@ -1,41 +1,46 @@
-const encoder = new TextEncoder();
-async function signingKey(secret: string) {
-  return crypto.subtle.importKey(
-    "raw",
-    encoder.encode(secret),
-    { name: "HMAC", hash: "SHA-256" },
-    false,
-    ["sign", "verify"],
-  );
-}
+import { SignJWT, jwtVerify } from "jose";
+
+const issuer = "file-lab";
+const audience = "file-lab-api";
+const key = (secret: string) => new TextEncoder().encode(secret);
+
 export async function issue(
   secret: string,
   user: string,
   workspace: string,
   expires = Date.now() + 3600000,
 ) {
-  const data = [user, workspace, expires].join(".");
-  const signature = await crypto.subtle.sign(
-    "HMAC",
-    await signingKey(secret),
-    encoder.encode(data),
-  );
-  return data + "." + btoa(String.fromCharCode(...new Uint8Array(signature)));
+  if (!secret) throw Error("Missing signing secret");
+  return new SignJWT({ workspace })
+    .setProtectedHeader({ alg: "HS256", typ: "JWT" })
+    .setIssuer(issuer)
+    .setAudience(audience)
+    .setSubject(user)
+    .setIssuedAt()
+    .setExpirationTime(Math.floor(expires / 1000))
+    .sign(key(secret));
 }
 export async function verify(secret: string, token: string) {
-  const parts = token.split(".");
-  if (parts.length !== 4 || !secret) return;
-  const [user, workspace, expires, sig] = parts;
-  if (!(Number(expires) > Date.now()) || !/^[a-zA-Z0-9+/]{43}=$/.test(sig))
-    return;
-  const bytes = Uint8Array.from(atob(sig), (c) => c.charCodeAt(0));
-  if (
-    await crypto.subtle.verify(
-      "HMAC",
-      await signingKey(secret),
-      bytes,
-      encoder.encode(parts.slice(0, 3).join(".")),
+  if (!secret || token.length > 4096) return;
+  try {
+    const { payload } = await jwtVerify(token, key(secret), {
+      algorithms: ["HS256"],
+      issuer,
+      audience,
+      typ: "JWT",
+      requiredClaims: ["exp", "iat", "sub", "workspace"],
+      maxTokenAge: "1h",
+    });
+    const { sub: user, workspace } = payload;
+    if (
+      typeof user === "string" &&
+      user &&
+      typeof workspace === "string" &&
+      workspace
     )
-  )
-    return { user, workspace };
+      return { user, workspace };
+  } catch {
+    // Malformed, expired and forged tokens all fail closed.
+    return;
+  }
 }

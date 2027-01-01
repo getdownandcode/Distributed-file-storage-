@@ -146,3 +146,13 @@ The movie insertion sent 7,131,790 of 584,819,157 bytes. The 1,500,000,000-byte 
 - Sending a job only after commit leaves a window where a crash loses the notification. The outbox keeps a durable record.
 - Direct client writes to the bucket require a second authorization and lifecycle protocol. Proxying through the object keeps the learning example small and costs an extra hop.
 - Transcoding and adaptive playlists would broaden device support. Range playback lets the project focus on storage.
+
+## 17. Authentication walkthrough
+
+1. The owner's Mac signs a one-hour JWT using the private hosted key. Local development uses a separate secret. A JWT is a signed identity statement. Its contents are readable, so it must never contain the signing key or personal secrets.
+2. The browser receives the token in the link fragment and clears the fragment. It uses a bearer header for API calls and a same-site cookie for video requests.
+3. The Worker uses [jose](../shared/token.ts) to verify HS256, issuer, audience, token type, issuance time and expiration. Missing or invalid credentials return 401.
+4. The Worker checks the signed user and workspace against D1 on every request. It looks up the current role there. Removing membership blocks a previously valid token with 403. Only editors can write.
+5. The authorized workspace selects the Durable Object. A client cannot choose a different workspace by changing the request path.
+
+This is owner-issued authentication. It does not provide public registration or identity-provider login. A copied link grants access until expiry. There is no per-token revocation list. Removing membership blocks all sessions for that workspace user. Cloudflare Access was left inactive because its checkout required authorization for potential overages.
