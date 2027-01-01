@@ -5,12 +5,13 @@ export default {
     const id = crypto.randomUUID();
     const member = await authorize(request, env);
     const path = new URL(request.url).pathname;
-    const response =
+    const upstream =
       member instanceof Response
         ? member
         : path === "/me" && request.method === "GET"
           ? Response.json(member)
           : await env.WORKSPACES.getByName(member.workspace).fetch(request);
+    const response = new Response(upstream.body, upstream);
     response.headers.set("X-Request-ID", id);
     console.log(
       JSON.stringify({
