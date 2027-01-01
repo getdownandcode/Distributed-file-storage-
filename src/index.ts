@@ -1,0 +1,24 @@
+import { authorize, type Bindings } from "./auth";
+export default {
+  async fetch(request: Request, env: Bindings) {
+    const id = crypto.randomUUID();
+    const member = await authorize(request, env);
+    const path = new URL(request.url).pathname;
+    const response =
+      member instanceof Response
+        ? member
+        : path === "/me" && request.method === "GET"
+          ? Response.json(member)
+          : Response.json({ error: "Not found" }, { status: 404 });
+    response.headers.set("X-Request-ID", id);
+    console.log(
+      JSON.stringify({
+        id,
+        path,
+        method: request.method,
+        status: response.status,
+      }),
+    );
+    return response;
+  },
+};

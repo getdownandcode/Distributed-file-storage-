@@ -1,0 +1,10 @@
+.export/
+node_modules/
+.wrangler/
+.dev.vars*
+dist/
+data/
+*.log
+.DS_Store
+.local/
+worker-configuration.d.ts

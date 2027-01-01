@@ -1,0 +1,20 @@
+{
+  "name": "distributed-file-storage",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "@cloudflare/vitest-plugin": "1.13.2",
+    "@types/node": "24.19.5",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2",
+    "vite": "8.4.6",
+    "vitest": "5.1.2",
+    "wrangler": "4.177.0"
+  },
+  "scripts": {
+    "setup": "node scripts/disk.mjs 1000000000 && npm ci && node scripts/setup.mjs",
+    "test": "node scripts/disk.mjs && WRANGLER_HIDE_BANNER=true wrangler types >/dev/null && tsc && vitest run && vite build web",
+    "demo": "wrangler dev --local",
+    "smoke": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/smoke.mjs"
+  }
+}

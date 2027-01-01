@@ -1,0 +1,20 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "file-lab",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "d1_databases": [
+    {
+      "binding": "DIRECTORY",
+      "database_name": "directory",
+      "database_id": "00000000-0000-0000-0000-000000000001",
+    },
+  ],
+  "ratelimits": [
+    {
+      "name": "LIMIT",
+      "namespace_id": "1001",
+      "simple": { "limit": 300, "period": 10 },
+    },
+  ],
+}
