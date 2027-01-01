@@ -1,4 +1,4 @@
-# Design decisions for review
+# Design decisions
 
 ## Local development and tests
 
@@ -16,6 +16,30 @@ Stream byte ranges and bound each response to control memory and [Worker subrequ
 
 ## Test data and chunk sizes
 
-The supplied MOV returned HTTP 404. The [official directory](https://download.blender.org/demo/movies/ToS/) lists a [1080p MOV archive](https://download.blender.org/demo/movies/ToS/tears_of_steel_1080p.mov.zip) that returned HTTP 200 for HEAD. The contents still need verification. Extract the movie once and remux with faststart. Also accept a user-supplied local path. Preserve the credits and follow the [film attribution instructions](https://mango.blender.org/sharing/) linked from the [download page](https://mango.blender.org/download/).
+The supplied MOV returned HTTP 404. The [official directory](https://download.blender.org/demo/movies/ToS/) lists a [1080p MOV archive](https://download.blender.org/demo/movies/ToS/tears_of_steel_1080p.mov.zip) that returned HTTP 200 for HEAD. The extracted MOV was remuxed with faststart and played in Chrome. Also accept a user-supplied local path. Preserve the credits and follow the [film attribution instructions](https://mango.blender.org/sharing/) linked from the [download page](https://mango.blender.org/download/).
 
 Interpret chunk settings as binary MiB. [FastCDC](https://www.usenix.org/conference/atc16/technical-sessions/presentation/xia) selects boundaries based on content so later chunks can match after an insertion. Use a 1 MiB minimum except for the tail, a 4 MiB target and an 8 MiB hard cap. An 8 MiB target with this cap cannot average 8 MiB if some cuts are shorter. Keep the cap and report measured means separately. Hash the file incrementally before creating the session, then reread only missing slices. This costs a first pass but bounds memory and supplies the required whole-file hash up front.
+
+## Keep the demo small
+
+The default client uses four parallel PUTs, a 4 MiB target and batches of 128 entries. This keeps at most 32 MiB of raw upload slices in those four slots, plus hashing, browser and network buffers. The fastest single local result used a different profile. Keeping a stable chunking profile lets users compare versions fairly.
+
+Application limits in this project are choices. A file can be up to 2 GiB with at most 4,096 parts. Each content response covers at most 16 MiB. The rate limiter uses 300 requests per signed user per ten seconds. Sessions expire in 24 hours. The demo link lasts an hour. These values are separate from Cloudflare service limits.
+
+The browser stores the session ID locally and asks the user to reselect the file. This avoids saving a second full copy in the browser. The signed token goes in the URL fragment for the first visit. A same-site cookie lets the native video element issue authenticated range requests. The local demo assumes a trusted machine.
+
+## Keep a recovery path
+
+A commit stores three outbox entries. The metadata job records a summary in the outbox result. The verifier checks object existence and length. The cleanup job runs a bounded sweep. A single alarm handles publishing and later garbage collection. The one-hour grace period allows interrupted uploads to finish. The test override is zero. A failed send can lead to redelivery, so completion is conditional on a unique job key.
+
+The film archive, source, MP4 and two variants take space. Benchmark runs use fresh temporary local bindings and delete their own generated state in a finally block. The 1.5 GB generator writes a MiB at a time. The measurement script streams responses into Node's SHA-256 implementation to check the independent browser-compatible hash.
+
+## What the local tests establish
+
+The randomized runs use a fixed seed and synthetic small parts to keep each experiment quick. They start with a saved session, fail one randomly selected PUT per run and verify all stored references. The separate recovery script actually kills a child process with SIGKILL after one confirmed PUT and then restarts Wrangler. The browser test uses two isolated Chrome contexts on one Mac. A simulated dead-letter batch tests the handler after three failed attempts. Automatic forwarding on the hosted network and physical multi-device performance remain untested.
+
+Wrangler 4.177.0 prints a recommendation for the newer Cloudflare CLI. Wrangler still supports the requested local workflow. This project pins Wrangler and uses its local bindings. No global Cloudflare CLI installation is needed.
+
+## Why the demo defaults stayed the same
+
+Two passes through the same local benchmark selected different winners. The first recorded run peaked at 72.98 MiB/s with a 2 MiB target and eight uploads. The subsequent full-suite run peaked at 87.38 MiB/s with a 4 MiB target and eight uploads. The latter is the best measured setting for this machine across these trials. The UI keeps four in flight to limit memory. A stable 4 MiB profile also lets the sample data share matching boundaries across runs. Inspect the first report locally with `git show dac3efb:BENCHMARKS.md`.

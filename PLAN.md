@@ -1,6 +1,6 @@
 # Development plan
 
-Review the three [architecture drafts](README.md) before milestone 1. All components shown are proposed.
+The first three drawings were reviewed before milestone 1. The ten steps below describe the build order. See [the final design](docs/SYSTEM_DESIGN.md) for the implementation.
 
 Each milestone ends with a disk check, tests, actual output and a local Git commit. Stop on failure, fix it and rerun. Check disk before downloads too. Keep the whole project below 10 GB including dependencies, temporary files and Wrangler state. Run large fixtures sequentially, stream downloads into a hash and clean up generated files and isolated test state after each run.
 
@@ -17,4 +17,4 @@ Each milestone ends with a disk check, tests, actual output and a local Git comm
 | 9 | Request logs, dashboard and local benchmarks | Compare concurrency 1/4/8 against chunk targets 2/4/8 MiB. Record actual sizes, throughput, latency percentiles, retries, savings, queue lag and dead letters. Test a temporary seeded 1.5 GB file and measure the movie insertion target of under 5% resent. |
 | 10 | README, DESIGN, DECISIONS, BENCHMARKS, INTERVIEW and docs/SYSTEM_DESIGN | Check setup, test and demo commands from a clean start. Review all seven drawings against the code. Include capacity math, real output and 20 interview answers. |
 
-The first demo will bind to loopback. Test another browser locally first. A physical second device needs a trusted LAN and an explicitly enabled listener. Keep the default private.
+The demo binds to loopback. Browser testing used a second isolated browser context. A physical second device needs a trusted LAN and an explicitly enabled listener. Keep the default private.

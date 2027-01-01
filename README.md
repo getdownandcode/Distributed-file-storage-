@@ -1,25 +1,67 @@
 # Distributed file storage
 
-**Design review · Before milestone 1.** This repository currently contains the plan and three editable drafts. There is no runnable app yet.
+Upload a movie, close the tab halfway through, and finish it later. Open a second browser to jump to a scene. Change a small part of the movie and watch how few bytes the browser sends again.
 
-The goal is to upload a video, interrupt the upload, finish it later and seek through it from another browser. A file is an ordered list of chunks. If two versions share a chunk, the workspace can store those bytes once.
+This is a local learning project. Wrangler runs the Worker, D1, SQLite Durable Objects, R2 and Queues on your Mac. No Cloudflare account, deployment or paid resource is required. Keep the server on loopback and use disposable files.
 
-[Development plan](PLAN.md) · [Design decisions and sources](DECISIONS.md)
+## Start here
 
-## 1. Who uses it?
+Use Node.js 24, npm and a recent Chrome browser. The full movie tests also use FFmpeg, Python 3, curl and unzip. The scripts were tested on macOS.
 
-![Two members use the same workspace](docs/diagrams/01-context.svg)
+```sh
+cd "$HOME/Desktop/Distributed file storage"
+npm run setup
+npm run demo
+```
 
-## 2. Where does each piece go?
+Open the **private link** printed by the demo in a browser. Wait for Wrangler to report that it is ready. The link signs you in as Alex, an editor in Studio. It expires after one hour. Restart the demo to get a new link. Stop the server with Control-C. Keep the link and the generated `.dev.vars` file private.
 
-![Local Cloudflare components](docs/diagrams/02-containers.svg)
+## Try it
 
-## 3. When is an upload safe to show?
+1. Choose a file. For the sample film, run `scripts/prepare-data` in another terminal and choose `data/movie.mp4`. The first pass hashes the file.
+2. Close the tab during transfer. Reopen the same link in the same browser profile and select the same file. The browser checks the stored chunks again.
+3. Open the private link in another browser on this Mac. Click **Play**, then jump to 8:00. **Metrics** shows playback timings. Refresh metrics after background jobs finish.
+4. Upload the identical file again. The transfer should send zero new chunk bytes. Use **New version** to update an existing file. To try a conflict, open two tabs before updating the same row in each.
+5. **Delete** removes every version of that file. Other files that reuse its chunks stay readable.
 
-The service can show the new version after step 12. If the reply gets lost, retrying the commit should return that same version.
+![System architecture](docs/diagrams/02-containers.svg)
 
-![Upload sequence](docs/diagrams/03-upload-sequence.svg)
+## Tests
 
-The [editable drawings](docs/diagrams/) open in the free Excalidraw editor. Each SVG was exported locally with the open-source Excalidraw library.
+| Command | What it runs |
+| --- | --- |
+| `npm test` | Type checks, Node tests, Workers tests including 100 interrupted uploads, and the UI build |
+| `npm run ci` | The above plus real local HTTP and process restart tests |
+| `npm run all` | CI, movie preparation, browser playback, all nine benchmarks, both variants and a temporary 1.5 GB file |
+| `npm run measure` | Regenerate [BENCHMARKS.md](BENCHMARKS.md) from prepared data |
 
-Planned demo film — Tears of Steel, (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org/), [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/). The film is separate from this repository.
+Run the full suite with the demo stopped. It needs Chrome and port 8819. The demo uses port 8787. The first full run fetches the movie archive. It rewrites generated data and the benchmark report. Use `scripts/prepare-data "/absolute/path/to/movie.mov"` to prepare your own MP4-compatible source. The automated seek test expects a film longer than eight minutes.
+
+Actual sample output from a clean checkout
+
+```text
+ℹ pass 2
+Tests  10 passed (10)
+Authenticated: { user: 'alex', workspace: 'studio', role: 'editor' }
+Restart recovery passed. Sent 74 of 111 bytes
+```
+
+The local movie experiment sent **1.219%** after a 1 MiB middle insertion. See [the measurements](BENCHMARKS.md) for the input sizes and limitations.
+
+## Read the code
+
+| Start with | What to look for |
+| --- | --- |
+| [Chunker](shared/chunk.ts) and [upload client](shared/upload.ts) | Reproducible cuts, batching and retries |
+| [Worker](src/index.ts) and [auth](src/auth.ts) | Token, workspace role and routing |
+| [Workspace](src/workspace.ts) and [store](src/store.ts) | Why files only appear after commit |
+| [Streaming](src/content.ts) and [jobs](src/jobs.ts) | Byte offsets, outbox and duplicate delivery |
+| [Browser](web/main.ts) and [metrics](web/metrics.ts) | Resume state, playback and percentiles |
+
+Read the [short design](DESIGN.md), [illustrated system design](docs/SYSTEM_DESIGN.md), [decisions](DECISIONS.md), [20 interview questions](INTERVIEW.md) or [development plan](PLAN.md). Open any [editable diagram](docs/diagrams/) in the free Excalidraw editor. SVG previews are included.
+
+## Local data
+
+Demo state lives in `.wrangler/`. Tests use `.local/` and fixtures use `data/`. Git ignores these directories. Disk checks reserve space before the large tests, with a 10 GB project budget. User uploads also consume space. Check `du -sh .` before adding more movies. Deleting local state loses local files. There is no remote backup.
+
+Demo film — [Tears of Steel](https://mango.blender.org/download/), (CC) Blender Foundation | [mango.blender.org](https://mango.blender.org/), [CC BY 3.0](https://mango.blender.org/sharing/). The script remuxes the video and makes two edited binary fixtures. Keep the original credits. Media is excluded from Git.
