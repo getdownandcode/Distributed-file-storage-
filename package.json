@@ -13,8 +13,11 @@
   },
   "scripts": {
     "setup": "node scripts/disk.mjs 1000000000 && npm ci && node scripts/setup.mjs",
-    "test": "node scripts/disk.mjs && WRANGLER_HIDE_BANNER=true wrangler types >/dev/null && tsc && vitest run && vite build web",
+    "test": "node scripts/disk.mjs && WRANGLER_HIDE_BANNER=true wrangler types >/dev/null && tsc && node --test tests/*.test.mjs && vitest run && vite build web",
     "demo": "wrangler dev --local",
     "smoke": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/smoke.mjs"
+  },
+  "dependencies": {
+    "@noble/hashes": "2.5.1"
   }
 }

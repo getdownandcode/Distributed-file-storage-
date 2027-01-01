@@ -7,5 +7,5 @@ export default defineConfig({
       miniflare: { bindings: { TOKEN_SECRET: "test-only" } },
     }),
   ],
-  test: { silent: "passed-only" },
+  test: { include: ["tests/*.test.ts"], silent: "passed-only" },
 });
