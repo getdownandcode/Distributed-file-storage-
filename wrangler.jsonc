@@ -2,6 +2,7 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "file-lab",
   "main": "src/index.ts",
+  "assets": { "directory": "./web/dist", "not_found_handling": "none" },
   "r2_buckets": [{ "binding": "BYTES", "bucket_name": "file-lab-chunks" }],
   "durable_objects": {
     "bindings": [{ "name": "WORKSPACES", "class_name": "WorkspaceDO" }],

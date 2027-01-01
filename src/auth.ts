@@ -1,9 +1,9 @@
 import { verify } from "../shared/token";
 export type Bindings = Env & { TOKEN_SECRET: string };
 export async function authorize(request: Request, env: Bindings) {
-  const token = request.headers
-    .get("Authorization")
-    ?.match(/^Bearer (.+)$/)?.[1];
+  const token =
+    request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] ??
+    request.headers.get("Cookie")?.match(/(?:^|; *)session=([^;]+)/)?.[1];
   const identity = token && (await verify(env.TOKEN_SECRET, token));
   if (!identity)
     return Response.json({ error: "Sign in again" }, { status: 401 });

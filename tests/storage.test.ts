@@ -43,3 +43,28 @@ it("only exposes a complete version and downloads in order", async () => {
   expect(digest(result)).toBe(metadata.sha256);
   expect(await env.BYTES.head("ws/studio/" + chunks[0].hash)).toBeTruthy();
 });
+it("ranges span chunks, clamp at EOF and reject invalid offsets", async () => {
+  const { uploadId, fileId } = await (
+    await api("/uploads", metadata)
+  ).json<any>();
+  for (const data of parts)
+    await api("/uploads/" + uploadId + "/chunks/" + digest(data), data);
+  await api("/uploads/" + uploadId + "/commit", { chunks });
+  for (const [range, expected] of Object.entries({
+    "2-5": "cdef",
+    "-3": "abc",
+    "7-": "bc",
+    "8-40": "c",
+    "9-": "",
+    "4-2": "",
+    "0-1,3-4": "",
+  })) {
+    const response = await env.WORKSPACES.getByName("studio").fetch(
+      "http://localhost/files/" + fileId + "/content",
+      { headers: { Range: "bytes=" + range } },
+    );
+    expect(response.status).toBe(expected ? 206 : 416);
+    expect(response.headers.get("Content-Range")).toMatch(/\/9$/);
+    expect(await response.text()).toBe(expected);
+  }
+});

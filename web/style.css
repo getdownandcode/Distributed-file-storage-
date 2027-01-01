@@ -1,0 +1,149 @@
+* {
+  box-sizing: border-box;
+}
+:root {
+  font:
+    16px/1.5 system-ui,
+    sans-serif;
+  color: #182337;
+  background: #f7f9fc;
+}
+body {
+  margin: 0;
+}
+header {
+  background: white;
+  border-bottom: 1px solid #dde3ee;
+}
+main,
+header div {
+  width: min(920px, 91%);
+  margin: auto;
+}
+header div,
+b,
+.bar,
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header div {
+  height: 74px;
+}
+b {
+  font-size: 21px;
+  letter-spacing: -0.7px;
+  gap: 10px;
+}
+b svg,
+a,
+.quiet {
+  color: #235cd7;
+}
+header span {
+  color: #596981;
+  border-left: 1px solid #ced6e3;
+  padding-left: 16px;
+}
+small {
+  margin-left: auto;
+  color: #42546d;
+}
+h1 {
+  margin: 44px 0 23px;
+  font-size: 36px;
+  letter-spacing: -1.5px;
+}
+section {
+  text-align: center;
+  padding: 38px 14px;
+  border: 1.5px dashed #96b6ea;
+  background: #eef5ff;
+  border-radius: 16px;
+}
+section.active {
+  background: #d9e7ff;
+}
+h2 {
+  font-size: 19px;
+  margin: 7px 0;
+  letter-spacing: -0.4px;
+}
+p,
+footer,
+#files {
+  color: #576882;
+  font-size: 14px;
+}
+p {
+  margin: 0 0 22px;
+}
+button {
+  background: #235cd7;
+  color: white;
+  border: none;
+  font: 600 14px system-ui;
+  padding: 12px 22px;
+  border-radius: 9px;
+  cursor: pointer;
+}
+button:hover {
+  filter: brightness(0.88);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+output:not(:empty),
+progress {
+  display: block;
+  margin: 15px auto 0;
+  max-width: 100%;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+[hidden] {
+  display: none;
+}
+.bar {
+  justify-content: space-between;
+  margin: 30px 0 12px;
+}
+.quiet {
+  background: transparent;
+  padding: 9px;
+}
+#files {
+  background: white;
+  border: 1px solid #dde3ee;
+  border-radius: 13px;
+  padding: 0 20px;
+}
+.row {
+  min-height: 64px;
+  flex-wrap: wrap;
+  padding: 10px 0;
+}
+.row + .row {
+  border-top: 1px solid #e6ebf4;
+}
+strong {
+  margin-right: auto;
+  color: #182337;
+  overflow-wrap: anywhere;
+}
+article {
+  padding-top: 22px;
+  overflow-wrap: anywhere;
+}
+video {
+  width: 100%;
+  max-height: 60vh;
+  background: black;
+  border-radius: 13px;
+}
+footer {
+  margin: 42px 0;
+  font-size: 12px;
+}

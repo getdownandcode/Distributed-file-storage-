@@ -5,6 +5,7 @@
   "devDependencies": {
     "@cloudflare/vitest-plugin": "1.13.2",
     "@types/node": "24.19.5",
+    "playwright-core": "1.66.1",
     "prettier": "3.10.3",
     "typescript": "7.1.2",
     "vite": "8.4.6",
@@ -13,10 +14,11 @@
   },
   "scripts": {
     "setup": "node scripts/disk.mjs 1000000000 && npm ci && node scripts/setup.mjs",
-    "test": "node scripts/disk.mjs && WRANGLER_HIDE_BANNER=true wrangler types >/dev/null && tsc && node --test tests/*.test.mjs && vitest run && vite build web",
-    "demo": "wrangler dev --local",
+    "test": "node scripts/disk.mjs && WRANGLER_HIDE_BANNER=true wrangler types >/dev/null && tsc && tsc -p web && node --test tests/*.test.mjs && vitest run && vite build web",
+    "demo": "node scripts/disk.mjs && vite build web && node scripts/demo.mjs",
     "smoke": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/smoke.mjs",
-    "recovery": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/recovery.mjs"
+    "recovery": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/recovery.mjs",
+    "player": "node scripts/disk.mjs 900000000 && node scripts/player.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1"

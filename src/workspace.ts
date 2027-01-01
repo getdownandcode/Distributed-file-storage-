@@ -1,3 +1,4 @@
+import { content } from "./content";
 import { DurableObject } from "cloudflare:workers";
 import {
   Store,
@@ -43,17 +44,12 @@ export class WorkspaceDO extends DurableObject<Env> {
     if (file && method === "GET") {
       const manifest = this.store.manifest(file[1]);
       if (file[2] === "manifest") return Response.json(manifest);
-      const { readable, writable } = new TransformStream();
-      const send = async () => {
-        for (const { hash } of manifest.chunks) {
-          const obj = await this.env.BYTES.get(this.key(hash));
-          if (!obj) throw Error("Missing chunk");
-          await obj.body.pipeTo(writable, { preventClose: true });
-        }
-        await writable.close();
-      };
-      this.ctx.waitUntil(send().catch((error) => writable.abort(error)));
-      return new Response(readable);
+      return content(
+        request.headers.get("Range"),
+        manifest,
+        this.env.BYTES,
+        (h) => this.key(h),
+      );
     }
     if (method === "POST" && path === "/uploads") {
       const body = await request.json<Record<string, unknown>>();

@@ -1,0 +1,31 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+mkdir -p data
+src="${1:-data/tears_of_steel_1080p.mov}"
+if [[ -z "${1:-}" && ! -s "$src" ]]; then
+ node scripts/disk.mjs 3500000000
+ zip=data/movie.zip
+ curl -fL --retry 2 --continue-at - https://download.blender.org/demo/movies/ToS/tears_of_steel_1080p.mov.zip -o "$zip"
+ unzip -p "$zip" '*1080p.mov' > "$src.part"
+ mv "$src.part" "$src"
+fi
+node scripts/disk.mjs "$(($(stat -f%z "$src")*3+100000000))"
+if [[ ! -s data/movie.mp4 || -n "${1:-}" ]];then
+ ffmpeg -v error -y -i "$src" -c copy -movflags +faststart data/movie.part.mp4
+ mv data/movie.part.mp4 data/movie.mp4
+fi
+python3 - <<'PY'
+from pathlib import Path
+from shutil import copyfileobj
+movie=Path('data/movie.mp4')
+for name,n,pos in [('append',10,movie.stat().st_size),('insert',1,movie.stat().st_size//2)]:
+ with movie.open('rb') as src, open('data/'+name+'.bin','wb') as out:
+  while pos:
+   buf=src.read(min(pos,1024**2))
+   out.write(buf)
+   pos-=len(buf)
+  out.write(bytes(n*1024**2))
+  copyfileobj(src,out)
+PY
+ls -lh data
