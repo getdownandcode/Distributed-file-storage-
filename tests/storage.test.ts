@@ -109,3 +109,87 @@ it("preserves concurrent edits and collects only orphaned bytes", async () => {
   await remove(copy.fileId);
   expect(await env.BYTES.head("ws/studio/" + hash)).toBeNull();
 });
+it("publishes committed IDs, ignores stale work and records duplicate jobs once", async () => {
+  const { runInDurableObject, runDurableObjectAlarm } =
+    await import("cloudflare:test");
+  const stub = env.WORKSPACES.getByName("jobs-test");
+  async function version(fileId?: string) {
+    const create = await stub.fetch("http://local/uploads", {
+      method: "POST",
+      body: JSON.stringify({
+        ...metadata,
+        fileId,
+        baseVersion: fileId ? 1 : 0,
+        size: 0,
+        sha256: digest(""),
+      }),
+    });
+    const session = await create.json<{ fileId: string; uploadId: string }>();
+    await stub.fetch("http://local/uploads/" + session.uploadId + "/commit", {
+      method: "POST",
+      body: '{"chunks":[]}',
+    });
+    return session.fileId;
+  }
+  const fileId = await version();
+  await version(fileId);
+  await runDurableObjectAlarm(stub);
+  const job = {
+    workspace: "jobs-test",
+    fileId,
+    version: 2,
+    type: "metadata" as const,
+  };
+  expect(await stub.processJob({ ...job, version: 1 })).toBe("outdated");
+  await stub.processJob(job);
+  expect(await stub.processJob(job)).toBe("duplicate");
+  await stub.processJob({ ...job, type: "verify" }, true);
+  await runInDurableObject(stub, (_, state) => {
+    const sql = state.storage.sql;
+    expect(
+      sql
+        .exec("SELECT id FROM outbox WHERE published_at IS NOT NULL")
+        .toArray(),
+    ).toHaveLength(6);
+    expect(
+      sql.exec("SELECT result FROM outbox WHERE result IS NOT NULL").toArray(),
+    ).toHaveLength(1);
+    expect(
+      sql.exec("SELECT id FROM outbox WHERE dead=1").toArray(),
+    ).toHaveLength(1);
+  });
+});
+it("requests retry on missing bytes and accepts a dead-letter delivery", async () => {
+  const { default: worker } = await import("../src/index");
+  const { createMessageBatch, createExecutionContext, getQueueResult } =
+    await import("cloudflare:test");
+  const data = "lost";
+  const hash = digest(data);
+  const { uploadId, fileId } = await (
+    await api("/uploads", { ...metadata, size: data.length, sha256: hash })
+  ).json<{ uploadId: string; fileId: string }>();
+  const root = "/uploads/" + uploadId;
+  await api(root + "/chunks/" + hash, data);
+  await api(root + "/commit", { chunks: [{ hash, size: data.length }] });
+  await env.BYTES.delete("ws/studio/" + hash);
+  for (let attempts = 1; attempts <= 4; attempts++) {
+    const dead = attempts === 4;
+    const batch = createMessageBatch(dead ? "failed-jobs" : "jobs", [
+      {
+        id: "test",
+        attempts,
+        timestamp: new Date(),
+        body: {
+          workspace: "studio",
+          fileId,
+          version: 1,
+          type: "verify" as const,
+        },
+      },
+    ]);
+    const ctx = createExecutionContext();
+    await worker.queue(batch, env);
+    const result = await getQueueResult(batch, ctx);
+    expect(result.retryMessages.length).toBe(dead ? 0 : 1);
+  }
+});

@@ -1,3 +1,4 @@
+import { publish, runJob, type Job } from "./jobs";
 import { content } from "./content";
 import { DurableObject } from "cloudflare:workers";
 import {
@@ -82,16 +83,35 @@ export class WorkspaceDO extends DurableObject<Env> {
         .map((p) => p.hash);
       return Response.json({ missing: [...new Set(missing)] });
     }
-    return Response.json(
-      this.ctx.storage.transactionSync(() => this.store.commit(session, parts)),
+    const result = this.ctx.storage.transactionSync(() =>
+      this.store.commit(session, parts),
     );
+    await this.ctx.storage.setAlarm(Date.now() + 100);
+    return Response.json(result);
   }
   private async schedule() {
     const time = Date.now() + Number(this.env.GC_GRACE_MS) + 100;
     const pending = await this.ctx.storage.getAlarm();
     if (!pending || pending > time) await this.ctx.storage.setAlarm(time);
   }
+  processJob(job: Job, dead = false) {
+    return runJob(
+      this.store,
+      job,
+      (h) => this.env.BYTES.head(this.key(h)),
+      () => this.collect(),
+      dead,
+    );
+  }
   async alarm() {
+    await publish(this.store.sql, this.ctx.id.name!, this.env.JOBS);
+    if (
+      this.store.sql
+        .exec("SELECT 1 FROM outbox WHERE published_at IS NULL LIMIT 1")
+        .toArray().length
+    )
+      await this.ctx.storage.setAlarm(Date.now() + 100);
+
     await this.collect();
     const orphan = this.store.sql
       .exec(

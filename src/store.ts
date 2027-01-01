@@ -1,3 +1,4 @@
+import { enqueue } from "./jobs";
 import type { Chunk } from "../shared/chunk";
 
 export class InputError extends Error {
@@ -47,6 +48,7 @@ export type Session = {
 export class Store {
   constructor(readonly sql: SqlStorage) {
     sql.exec(`
+ CREATE TABLE IF NOT EXISTS outbox(id TEXT PRIMARY KEY,type TEXT,payload TEXT,created_at INTEGER,published_at INTEGER,done_at INTEGER,dead INTEGER DEFAULT 0,result TEXT);
  CREATE TABLE IF NOT EXISTS files(id TEXT PRIMARY KEY, name TEXT, current_version INTEGER, deleted_at INTEGER);
  CREATE TABLE IF NOT EXISTS versions(file_id TEXT, version INTEGER, size INTEGER, sha256 TEXT, created_at INTEGER, PRIMARY KEY(file_id,version));
  CREATE TABLE IF NOT EXISTS version_chunks(file_id TEXT, version INTEGER, idx INTEGER, byte_offset INTEGER, size INTEGER, hash TEXT, PRIMARY KEY(file_id,version,idx));
@@ -176,6 +178,7 @@ export class Store {
       fileId,
       id,
     );
+    enqueue(this.sql, fileId, version);
     return { version, fileId };
   }
   remove(id: string) {

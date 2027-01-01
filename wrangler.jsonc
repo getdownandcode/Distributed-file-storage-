@@ -2,6 +2,19 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "file-lab",
   "main": "src/index.ts",
+  "queues": {
+    "producers": [{ "binding": "JOBS", "queue": "jobs" }],
+    "consumers": [
+      {
+        "queue": "jobs",
+        "max_batch_size": 10,
+        "max_batch_timeout": 1,
+        "max_retries": 2,
+        "dead_letter_queue": "failed-jobs",
+      },
+      { "queue": "failed-jobs", "max_batch_timeout": 1 },
+    ],
+  },
   "vars": { "GC_GRACE_MS": "3600000" },
   "assets": { "directory": "./web/dist", "not_found_handling": "none" },
   "r2_buckets": [{ "binding": "BYTES", "bucket_name": "file-lab-chunks" }],

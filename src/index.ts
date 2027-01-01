@@ -1,6 +1,21 @@
+import type { Job } from "./jobs";
 import { authorize, type Bindings } from "./auth";
 export { WorkspaceDO } from "./workspace";
 export default {
+  async queue(batch: MessageBatch<Job>, env: Env) {
+    for (const message of batch.messages) {
+      try {
+        await env.WORKSPACES.getByName(message.body.workspace).processJob(
+          message.body,
+          batch.queue === "failed-jobs",
+        );
+        message.ack();
+      } catch (error) {
+        console.error(error);
+        message.retry();
+      }
+    }
+  },
   async fetch(request: Request, env: Bindings) {
     const id = crypto.randomUUID();
     const member = await authorize(request, env);
