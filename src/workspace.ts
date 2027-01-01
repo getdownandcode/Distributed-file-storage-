@@ -179,7 +179,15 @@ export class WorkspaceDO extends DurableObject<Env> {
         Date.now(),
       );
       await this.schedule();
-      await this.env.BYTES.put(this.key(hash), request.body, { sha256: hash });
+      try {
+        await this.env.BYTES.put(this.key(hash), request.body, {
+          sha256: hash,
+        });
+      } catch (error) {
+        if (/checksum|digest|sha256/i.test(String(error)))
+          throw new InputError("Checksum mismatch", 422);
+        throw error;
+      }
       sql.exec(
         "UPDATE chunks SET state='ready',last_used_at=? WHERE hash=?",
         Date.now(),
