@@ -69,12 +69,22 @@ export class Store {
         validHash(sha256),
       "Invalid file",
     );
+    const fileId = input.fileId ?? crypto.randomUUID();
     requireInput(
-      baseVersion === 0 && !input.fileId,
-      "New files start at version zero",
+      typeof fileId === "string" &&
+        typeof baseVersion === "number" &&
+        Number.isSafeInteger(baseVersion) &&
+        baseVersion >= 0,
+      "Invalid version",
     );
-    const uploadId = crypto.randomUUID(),
-      fileId = crypto.randomUUID();
+    if (input.fileId !== undefined) {
+      const current = this.manifest(fileId);
+      requireInput(
+        baseVersion > 0 && baseVersion <= current.version,
+        "Unknown base version",
+      );
+    } else requireInput(baseVersion === 0, "New files start at version zero");
+    const uploadId = crypto.randomUUID();
     this.sql.exec(
       "INSERT INTO uploads VALUES(?,?,?,?,?,?,?,'open',NULL)",
       uploadId,
@@ -109,9 +119,24 @@ export class Store {
       .toArray().length;
   }
   commit(session: Session, parts: Chunk[]) {
-    const { file_id: fileId, name, size, sha256, id } = session;
+    let { file_id: fileId, name } = session;
+    const { size, sha256, id } = session;
     if (session.version) return { version: session.version, fileId };
-    const version = 1;
+    let version = 1;
+    if (session.base_version) {
+      const current = this.sql
+        .exec(
+          "SELECT current_version FROM files WHERE id=? AND deleted_at IS NULL",
+          fileId,
+        )
+        .toArray()[0];
+      if (current?.current_version === session.base_version)
+        version = session.base_version + 1;
+      else {
+        fileId = crypto.randomUUID();
+        name = "Conflict - " + name;
+      }
+    }
     let offset = 0;
     for (const [idx, part] of parts.entries()) {
       requireInput(
@@ -140,17 +165,30 @@ export class Store {
       Date.now(),
     );
     this.sql.exec(
-      "INSERT INTO files VALUES(?,?,?,NULL)",
+      "INSERT INTO files VALUES(?,?,?,NULL) ON CONFLICT(id) DO UPDATE SET current_version=excluded.current_version,name=excluded.name",
       fileId,
       name,
       version,
     );
     this.sql.exec(
-      "UPDATE uploads SET status='committed',version=? WHERE id=?",
+      "UPDATE uploads SET status='committed',version=?,file_id=? WHERE id=?",
       version,
+      fileId,
       id,
     );
     return { version, fileId };
+  }
+  remove(id: string) {
+    this.manifest(id);
+    const time = Date.now();
+    this.sql.exec("UPDATE files SET deleted_at=? WHERE id=?", time, id);
+    this.sql.exec(
+      "UPDATE chunks SET last_used_at=? WHERE hash IN (SELECT hash FROM version_chunks WHERE file_id=?)",
+      time,
+      id,
+    );
+    this.sql.exec("DELETE FROM version_chunks WHERE file_id=?", id);
+    this.sql.exec("DELETE FROM versions WHERE file_id=?", id);
   }
   manifest(id: string) {
     const file = this.sql

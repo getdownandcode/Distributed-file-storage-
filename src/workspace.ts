@@ -40,6 +40,12 @@ export class WorkspaceDO extends DurableObject<Env> {
           )
           .toArray(),
       );
+    const deletion = path.match(/^\/files\/([\w-]+)$/);
+    if (method === "DELETE" && deletion) {
+      this.ctx.storage.transactionSync(() => this.store.remove(deletion[1]));
+      await this.schedule();
+      return new Response(null, { status: 204 });
+    }
     const file = path.match(/^\/files\/([\w-]+)\/(manifest|content)$/);
     if (file && method === "GET") {
       const manifest = this.store.manifest(file[1]);
@@ -80,6 +86,53 @@ export class WorkspaceDO extends DurableObject<Env> {
       this.ctx.storage.transactionSync(() => this.store.commit(session, parts)),
     );
   }
+  private async schedule() {
+    const time = Date.now() + Number(this.env.GC_GRACE_MS) + 100;
+    const pending = await this.ctx.storage.getAlarm();
+    if (!pending || pending > time) await this.ctx.storage.setAlarm(time);
+  }
+  async alarm() {
+    await this.collect();
+    const orphan = this.store.sql
+      .exec(
+        "SELECT 1 FROM chunks c WHERE NOT EXISTS (SELECT 1 FROM version_chunks WHERE hash=c.hash) LIMIT 1",
+      )
+      .toArray();
+    if (orphan.length) await this.schedule();
+  }
+  private collecting = false;
+  async collect() {
+    if (this.collecting) return;
+    this.collecting = true;
+    try {
+      const { sql } = this.store;
+      // Reserve every candidate before yielding. Commit checks ready in the same
+      // SQLite turn as inserting references. A deleting row survives a crash.
+      const keys = this.ctx.storage.transactionSync(() => {
+        const rows = sql
+          .exec<{ hash: string }>(
+            `SELECT hash FROM chunks c WHERE last_used_at<=?
+ AND NOT EXISTS (SELECT 1 FROM version_chunks WHERE hash=c.hash) LIMIT 128`,
+            Date.now() - Number(this.env.GC_GRACE_MS),
+          )
+          .toArray();
+        const eligible = rows.filter((row) => !this.writing.has(row.hash));
+        for (const { hash } of eligible)
+          sql.exec("UPDATE chunks SET state='deleting' WHERE hash=?", hash);
+        return eligible.map((row) => row.hash);
+      });
+      if (keys.length) {
+        await this.env.BYTES.delete(keys.map((hash) => this.key(hash)));
+        for (const hash of keys)
+          sql.exec(
+            "DELETE FROM chunks WHERE hash=? AND state='deleting'",
+            hash,
+          );
+      }
+    } finally {
+      this.collecting = false;
+    }
+  }
   private async put(hash: string, request: Request) {
     const size = Number(request.headers.get("Content-Length"));
     requireInput(
@@ -105,8 +158,13 @@ export class WorkspaceDO extends DurableObject<Env> {
         size,
         Date.now(),
       );
+      await this.schedule();
       await this.env.BYTES.put(this.key(hash), request.body, { sha256: hash });
-      sql.exec("UPDATE chunks SET state='ready' WHERE hash=?", hash);
+      sql.exec(
+        "UPDATE chunks SET state='ready',last_used_at=? WHERE hash=?",
+        Date.now(),
+        hash,
+      );
       return new Response(null, { status: 204 });
     } finally {
       this.writing.delete(hash);

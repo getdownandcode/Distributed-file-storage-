@@ -68,3 +68,44 @@ it("ranges span chunks, clamp at EOF and reject invalid offsets", async () => {
     expect(await response.text()).toBe(expected);
   }
 });
+it("preserves concurrent edits and collects only orphaned bytes", async () => {
+  const stub = env.WORKSPACES.getByName("studio");
+  const data = "version history";
+  const hash = digest(data);
+  const chunks = [{ size: data.length, hash }];
+  async function begin(fileId?: string) {
+    const res = await api("/uploads", {
+      ...metadata,
+      size: data.length,
+      sha256: hash,
+      fileId,
+      baseVersion: fileId ? 1 : 0,
+    });
+    const { uploadId } = await res.json<{ uploadId: string }>();
+    return "/uploads/" + uploadId;
+  }
+  const commit = async (root: string) =>
+    (await api(root + "/commit", { chunks })).json<{
+      version: number;
+      fileId: string;
+    }>();
+  const one = await begin();
+  await api(one + "/chunks/" + hash, data);
+  const { fileId } = await commit(one);
+  const left = await begin(fileId),
+    right = await begin(fileId);
+  expect(await commit(left)).toEqual({ version: 2, fileId });
+  const copy = await commit(right);
+  expect(copy.fileId).not.toBe(fileId);
+  expect(await commit(right)).toEqual(copy);
+  async function remove(id: string) {
+    await stub.fetch("http://localhost/files/" + id, { method: "DELETE" });
+    await stub.collect();
+  }
+  await remove(fileId);
+  expect(await (await api("/files/" + copy.fileId + "/content")).text()).toBe(
+    data,
+  );
+  await remove(copy.fileId);
+  expect(await env.BYTES.head("ws/studio/" + hash)).toBeNull();
+});

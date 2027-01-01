@@ -45,6 +45,7 @@ export async function upload(options: Options) {
       body: JSON.stringify(input),
     });
     if (response.status === 410 || response.status === 404) save(undefined);
+    if (response.status === 409) throw new Error("recheck");
     if (!response.ok)
       throw Error("Upload " + response.status + ": " + (await response.text()));
     return response.json() as Promise<T>;
@@ -99,7 +100,14 @@ export async function upload(options: Options) {
       const result = await post<{ fileId: string; version: number }>(
         root + "/commit",
         { chunks },
-      );
+      ).catch((error) => {
+        if (error.message === "recheck") return null;
+        throw error;
+      });
+      if (!result) {
+        retries++;
+        continue;
+      }
       save(undefined);
       return {
         ...result,
