@@ -1,3 +1,4 @@
+import { track, probe, recorded, attemptingResume, dashboard } from "./metrics";
 import { upload } from "../shared/upload";
 import type { Manifest } from "../shared/chunk";
 const get = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -8,6 +9,18 @@ const statusLine = get("output");
 const progress = get<HTMLProgressElement>("progress");
 const drop = get("#drop");
 const video = get<HTMLVideoElement>("video");
+track(video);
+const tabs = document.querySelectorAll<HTMLButtonElement>("nav button");
+tabs.forEach(
+  (tab, i) =>
+    (tab.onclick = () => {
+      tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+      get("#dashboard").hidden = i === 0;
+      get("#library").hidden = i === 1;
+      if (i === 1) void dashboard();
+    }),
+);
+get("#reload").onclick = dashboard;
 if (location.hash) {
   sessionStorage.setItem("token", decodeURIComponent(location.hash.slice(1)));
   history.replaceState(null, "", "/");
@@ -46,12 +59,38 @@ async function refresh() {
         get("article").hidden = false;
         get("#title").textContent = file.name;
         video.src = "/files/" + file.id + "/content";
+        void probe(video.src);
         video
           .play()
           .catch(() => (statusLine.textContent = "Could not play this file."));
         video.scrollIntoView({ block: "center" });
       };
       row.append(play);
+    }
+    if (editor) {
+      const replace = document.createElement("button");
+      replace.className = "quiet";
+      replace.textContent = "New version";
+      replace.onclick = () => {
+        const picker = document.createElement("input");
+        picker.type = "file";
+        picker.onchange = () =>
+          void add(picker.files![0], file.id, file.current_version);
+        picker.click();
+      };
+      const remove = document.createElement("button");
+      remove.className = "quiet";
+      remove.textContent = "Delete";
+      remove.onclick = async () => {
+        if (!confirm("Delete all versions of " + file.name + "?")) return;
+        const r = await fetch("/files/" + file.id, {
+          method: "DELETE",
+          headers: { Authorization: "Bearer " + token },
+        });
+        if (!r.ok) statusLine.textContent = "Delete failed";
+        else await refresh();
+      };
+      row.append(replace, remove);
     }
     list.append(row);
   }
@@ -72,23 +111,28 @@ function hash(file: File) {
     worker.postMessage(file);
   });
 }
-async function add(file: File) {
+async function add(file: File, fileId?: string, baseVersion = 0) {
   if (!file || choose.disabled) return;
   choose.disabled = true;
   statusLine.textContent = "Finding chunks…";
   try {
+    const start = performance.now();
     const manifest = await hash(file);
-    const key = JSON.stringify(["studio", file.name, manifest.sha256]);
+    const key = JSON.stringify(["studio", fileId, file.name, manifest.sha256]);
     progress.hidden = false;
     progress.max = file.size || 1;
+    const saved = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (saved) attemptingResume();
     const result = await upload({
+      fileId,
+      baseVersion,
       base: "",
       name: file.name,
       token,
       manifest,
       read: ({ offset, size }) =>
         file.slice(offset, offset + size).arrayBuffer(),
-      saved: JSON.parse(localStorage.getItem(key) ?? "null"),
+      saved,
       save: (value) =>
         value
           ? localStorage.setItem(key, JSON.stringify(value))
@@ -99,6 +143,7 @@ async function add(file: File) {
           Math.round((bytes / progress.max) * 100) + "% · " + file.name;
       },
     });
+    recorded(result, file.size, performance.now() - start);
     statusLine.textContent =
       "Saved " +
       file.name +
@@ -127,12 +172,14 @@ drop.ondrop = (e) => {
   void add(e.dataTransfer!.files[0]);
 };
 get("#refresh").onclick = refresh;
+let editor = false;
 const me = await fetch("/me", {
   headers: { Authorization: "Bearer " + token },
 });
 if (me.ok) {
   const account = (await me.json()) as { user: string; role: string };
   get("#identity").textContent = account.user + " · " + account.role;
-  choose.disabled = account.role !== "editor";
+  editor = account.role === "editor";
+  choose.disabled = !editor;
 }
 await refresh();

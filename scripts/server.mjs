@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 const secret = readFileSync(".dev.vars", "utf8").trim().split("=")[1];
 export const token = await issue(secret, "alex", "studio");
 export const origin = "http://127.0.0.1:8819";
-export async function start() {
+export async function start(state = ".local/test-state") {
   const server = spawn(
     "node_modules/.bin/wrangler",
     [
@@ -15,7 +15,7 @@ export async function start() {
       "--port",
       "8819",
       "--persist-to",
-      ".local/test-state",
+      state,
       "--inspector-port",
       "0",
     ],

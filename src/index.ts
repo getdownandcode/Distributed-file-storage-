@@ -5,11 +5,11 @@ export default {
   async queue(batch: MessageBatch<Job>, env: Env) {
     for (const message of batch.messages) {
       try {
-        await env.WORKSPACES.getByName(message.body.workspace).processJob(
-          message.body,
-          batch.queue === "failed-jobs",
-        );
-        message.ack();
+        const outcome = await env.WORKSPACES.getByName(
+          message.body.workspace,
+        ).processJob(message.body, batch.queue === "failed-jobs");
+        if (outcome === "retry") message.retry();
+        else message.ack();
       } catch (error) {
         console.error(error);
         message.retry();

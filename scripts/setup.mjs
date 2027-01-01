@@ -1,3 +1,5 @@
+import { mkdirSync } from "node:fs";
+mkdirSync(".local", { recursive: true });
 import { randomBytes } from "node:crypto";
 import { existsSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -12,3 +14,4 @@ execFileSync(
   ["d1", "execute", "directory", "--local", "--file=db/directory.sql"],
   { stdio: "inherit" },
 );
+execFileSync("vite", ["build", "web"], { stdio: "inherit" });

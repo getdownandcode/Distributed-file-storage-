@@ -2,6 +2,8 @@ import { env } from "cloudflare:workers";
 import { it, expect } from "vitest";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex } from "@noble/hashes/utils.js";
+const readText = async (response: Response) =>
+  new TextDecoder().decode(await response.arrayBuffer());
 const digest = (data: string) =>
   bytesToHex(sha256(new TextEncoder().encode(data)));
 const api = (path: string, body?: unknown) =>
@@ -39,7 +41,7 @@ it("only exposes a complete version and downloads in order", async () => {
     }
   }
   expect((await api(root + "/commit", { chunks })).status).toBe(200);
-  const result = await (await api("/files/" + fileId + "/content")).text();
+  const result = await readText(await api("/files/" + fileId + "/content"));
   expect(digest(result)).toBe(metadata.sha256);
   expect(await env.BYTES.head("ws/studio/" + chunks[0].hash)).toBeTruthy();
 });
@@ -65,7 +67,7 @@ it("ranges span chunks, clamp at EOF and reject invalid offsets", async () => {
     );
     expect(response.status).toBe(expected ? 206 : 416);
     expect(response.headers.get("Content-Range")).toMatch(/\/9$/);
-    expect(await response.text()).toBe(expected);
+    expect(await readText(response)).toBe(expected);
   }
 });
 it("preserves concurrent edits and collects only orphaned bytes", async () => {
@@ -103,7 +105,7 @@ it("preserves concurrent edits and collects only orphaned bytes", async () => {
     await stub.collect();
   }
   await remove(fileId);
-  expect(await (await api("/files/" + copy.fileId + "/content")).text()).toBe(
+  expect(await readText(await api("/files/" + copy.fileId + "/content"))).toBe(
     data,
   );
   await remove(copy.fileId);
@@ -192,4 +194,12 @@ it("requests retry on missing bytes and accepts a dead-letter delivery", async (
     const result = await getQueueResult(batch, ctx);
     expect(result.retryMessages.length).toBe(dead ? 0 : 1);
   }
+});
+it("reports durable job lag and dead letter counts", async () => {
+  const res = await api("/metrics");
+  expect(res.status).toBe(200);
+  expect(await res.json()).toEqual({
+    lag: expect.any(Array),
+    dead: expect.any(Number),
+  });
 });

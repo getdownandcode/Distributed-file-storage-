@@ -33,6 +33,18 @@ export class WorkspaceDO extends DurableObject<Env> {
     const { method } = request;
     const path = new URL(request.url).pathname;
     const { sql } = this.store;
+    if (method === "GET" && path === "/metrics") {
+      const lag = sql
+        .exec<{ ms: number }>(
+          "SELECT done_at-created_at AS ms FROM outbox WHERE done_at IS NOT NULL ORDER BY done_at DESC LIMIT 500",
+        )
+        .toArray()
+        .map((row) => row.ms);
+      const { dead } = sql
+        .exec("SELECT COUNT(*) AS dead FROM outbox WHERE dead=1")
+        .one();
+      return Response.json({ lag, dead });
+    }
     if (method === "GET" && path === "/files")
       return Response.json(
         sql

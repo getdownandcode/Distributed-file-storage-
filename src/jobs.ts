@@ -74,8 +74,7 @@ export async function runJob(
     for (const chunk of file.chunks) {
       const object = await head(chunk.hash);
       if (!current()) return "outdated";
-      if (!object || object.size !== chunk.size)
-        throw Error("Missing or truncated chunk");
+      if (!object || object.size !== chunk.size) return "retry";
     }
   }
   if (type === "cleanup") await cleanup();

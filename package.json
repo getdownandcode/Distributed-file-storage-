@@ -18,7 +18,10 @@
     "demo": "node scripts/disk.mjs && vite build web && node scripts/demo.mjs",
     "smoke": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/smoke.mjs",
     "recovery": "node scripts/disk.mjs && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/recovery.mjs",
-    "player": "node scripts/disk.mjs 900000000 && node scripts/player.mjs"
+    "player": "node scripts/disk.mjs 900000000 && node scripts/player.mjs",
+    "measure": "node scripts/measure.mjs benchmark && node scripts/measure.mjs movie && node scripts/measure.mjs large && node scripts/report.mjs",
+    "all": "npm test && npm run smoke && npm run recovery && scripts/prepare-data && npm run player && npm run measure",
+    "ci": "npm test && npm run smoke && npm run recovery"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1"

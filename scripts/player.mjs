@@ -46,6 +46,11 @@ try {
       return !v.seeking && v.readyState >= 2 && v.currentTime === 480;
     });
     console.log("Second browser context decoded a frame at 480 seconds");
+    await viewer.getByRole("button", { name: "Metrics" }).click();
+    await viewer.waitForFunction(() =>
+      document.querySelector("#metrics").textContent.includes("Queue lag"),
+    );
+    await viewer.getByRole("button", { name: "Refresh", exact: true }).click();
     await viewer.screenshot({ path: ".local/player.png", fullPage: true });
   } finally {
     await browser.close();

@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
     <title>File lab · Studio</title>
     <link rel="stylesheet" href="/style.css" />
   </head>
@@ -19,40 +20,65 @@
       </div>
     </header>
     <main>
-      <h1>Files</h1>
-      <section id="drop">
-        <svg
-          width="55"
-          height="46"
-          viewBox="0 0 55 46"
-          fill="none"
-          aria-hidden="true"
-        >
-          <path
-            d="M4 40V6Q4 3 7 3H22L28 10H47Q50 10 50 13V40Z"
-            fill="#b2d6ff"
-            stroke="#225ed4"
-            stroke-width="2"
-          />
-          <rect x="11" y="13" width="34" height="24" rx="2" fill="white" />
-          <path d="M4 42 1 20H54L50 42Z" fill="#386eee" />
-          <path d="M27 38V25m-6 6 6-6 6 6" stroke="white" stroke-width="2.5" />
-        </svg>
-        <h2>Drop a file here</h2>
-        <p>Select the same file again to resume an upload.</p>
-        <button id="choose" disabled>Choose file</button
-        ><input type="file" hidden /> <progress hidden></progress
-        ><output aria-live="polite"></output>
-      </section>
-      <article hidden>
-        <h2 id="title"></h2>
-        <video controls playsinline preload="metadata"></video>
-      </article>
-      <div class="bar">
-        <h2>Workspace files</h2>
-        <button class="quiet" id="refresh">Refresh</button>
+      <nav>
+        <button class="quiet" aria-selected="true">Files</button
+        ><button class="quiet" aria-selected="false">Metrics</button>
+      </nav>
+      <div id="library">
+        <h1>Files</h1>
+        <section id="drop">
+          <svg
+            width="55"
+            height="46"
+            viewBox="0 0 55 46"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M4 40V6Q4 3 7 3H22L28 10H47Q50 10 50 13V40Z"
+              fill="#b2d6ff"
+              stroke="#225ed4"
+              stroke-width="2"
+            />
+            <rect x="11" y="13" width="34" height="24" rx="2" fill="white" />
+            <path d="M4 42 1 20H54L50 42Z" fill="#386eee" />
+            <path
+              d="M27 38V25m-6 6 6-6 6 6"
+              stroke="white"
+              stroke-width="2.5"
+            />
+          </svg>
+          <h2>Drop a file here</h2>
+          <p>Select the same file again to resume an upload.</p>
+          <button id="choose" disabled>Choose file</button
+          ><input type="file" hidden /> <progress hidden></progress
+          ><output aria-live="polite"></output>
+        </section>
+        <article hidden>
+          <h2 id="title"></h2>
+          <video controls playsinline preload="metadata"></video>
+        </article>
+        <div class="bar">
+          <h2>Workspace files</h2>
+          <button class="quiet" id="refresh">Refresh</button>
+        </div>
+        <div id="files"></div>
       </div>
-      <div id="files"></div>
+      <div id="dashboard" hidden>
+        <div class="bar">
+          <h1>Metrics</h1>
+          <button class="quiet" id="reload">Refresh</button>
+        </div>
+        <p>
+          Last upload and playback in this tab. Queue statistics cover the
+          workspace.
+        </p>
+        <dl id="metrics"></dl>
+        <details>
+          <summary>Individual PUT times</summary>
+          <p id="latencies"></p>
+        </details>
+      </div>
       <footer>
         Tears of Steel · (CC) Blender Foundation |
         <a href="https://mango.blender.org/" rel="noreferrer"
