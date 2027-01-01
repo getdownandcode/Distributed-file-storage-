@@ -2,6 +2,11 @@
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "file-lab",
   "main": "src/index.ts",
+  "r2_buckets": [{ "binding": "BYTES", "bucket_name": "file-lab-chunks" }],
+  "durable_objects": {
+    "bindings": [{ "name": "WORKSPACES", "class_name": "WorkspaceDO" }],
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceDO"] }],
   "compatibility_date": "2026-12-01",
   "d1_databases": [
     {

@@ -1,4 +1,5 @@
 import { authorize, type Bindings } from "./auth";
+export { WorkspaceDO } from "./workspace";
 export default {
   async fetch(request: Request, env: Bindings) {
     const id = crypto.randomUUID();
@@ -9,7 +10,7 @@ export default {
         ? member
         : path === "/me" && request.method === "GET"
           ? Response.json(member)
-          : Response.json({ error: "Not found" }, { status: 404 });
+          : await env.WORKSPACES.getByName(member.workspace).fetch(request);
     response.headers.set("X-Request-ID", id);
     console.log(
       JSON.stringify({
