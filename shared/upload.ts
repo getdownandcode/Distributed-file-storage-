@@ -86,6 +86,12 @@ export async function upload(options: Options) {
           retries++;
           continue;
         }
+        if (result.status === 413)
+          throw Error(
+            "Storage full. Delete files and wait for cleanup before resuming.",
+          );
+        if (result.status === 401)
+          throw Error("Sign in again and select the same file to resume.");
         if (!result.ok) throw Error("Chunk rejected " + result.status);
         sent += part.size;
         done += part.size;

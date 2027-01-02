@@ -5,12 +5,35 @@
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
   "preview_urls": false,
-  "assets": { "directory": "./web/dist" },
-  "vars": { "GC_GRACE_MS": "3600000", "FILE_STORAGE": "sqlite" },
-  "durable_objects": {
-    "bindings": [{ "name": "WORKSPACES", "class_name": "WorkspaceDO" }]
+  "assets": {
+    "directory": "./web/dist"
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["WorkspaceDO"] }],
+  "vars": {
+    "GC_GRACE_MS": "3600000",
+    "FILE_STORAGE": "sqlite"
+  },
+  "durable_objects": {
+    "bindings": [
+      {
+        "name": "WORKSPACES",
+        "class_name": "WorkspaceDO"
+      },
+      {
+        "name": "SHARDS",
+        "class_name": "ChunkShard"
+      }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["WorkspaceDO"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["ChunkShard"]
+    }
+  ],
   "d1_databases": [
     {
       "binding": "DIRECTORY",
@@ -19,7 +42,12 @@
     }
   ],
   "queues": {
-    "producers": [{ "binding": "JOBS", "queue": "file-lab-jobs" }],
+    "producers": [
+      {
+        "binding": "JOBS",
+        "queue": "file-lab-jobs"
+      }
+    ],
     "consumers": [
       {
         "queue": "file-lab-jobs",
@@ -28,14 +56,28 @@
         "max_retries": 2,
         "dead_letter_queue": "file-lab-failed-jobs"
       },
-      { "queue": "file-lab-failed-jobs", "max_batch_timeout": 1 }
+      {
+        "queue": "file-lab-failed-jobs",
+        "max_batch_timeout": 1
+      }
     ]
   },
   "ratelimits": [
     {
+      "name": "FILE_LIMIT",
+      "namespace_id": "80144",
+      "simple": {
+        "limit": 300,
+        "period": 10
+      }
+    },
+    {
       "name": "LIMIT",
       "namespace_id": "80143",
-      "simple": { "limit": 100, "period": 60 }
+      "simple": {
+        "limit": 100,
+        "period": 60
+      }
     }
   ]
 }

@@ -25,7 +25,7 @@ get("#reload").onclick = dashboard;
 const hosted = location.protocol === "https:";
 if (hosted) {
   get("#drop p").textContent =
-    "Hosted demo · 32 MiB per file · 64 MiB per workspace";
+    "2 GiB per file · 3.5 GiB shared across eight storage shards";
 }
 async function refresh() {
   const response = await fetch("/files");
@@ -110,8 +110,8 @@ function hash(file: File) {
 }
 async function add(file: File, fileId?: string, baseVersion = 0) {
   if (!file || choose.disabled) return;
-  if (hosted && file.size > 32 * 1024 * 1024) {
-    statusLine.textContent = "Select a file of 32 MiB or smaller.";
+  if (file.size > 2 ** 31) {
+    statusLine.textContent = "Select a file of 2 GiB or smaller.";
     return;
   }
   choose.disabled = true;

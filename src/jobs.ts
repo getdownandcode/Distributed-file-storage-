@@ -45,7 +45,7 @@ export async function publish(
 export async function runJob(
   store: Store,
   job: Job,
-  head: (hash: string) => Promise<{ size: number } | null>,
+  verify: (parts: { hash: string; size: number }[]) => Promise<boolean>,
   cleanup: () => Promise<void>,
   dead = false,
 ) {
@@ -71,11 +71,9 @@ export async function runJob(
   if (!current()) return "outdated";
   const file = store.manifest(fileId);
   if (type === "verify") {
-    for (const chunk of file.chunks) {
-      const object = await head(chunk.hash);
-      if (!current()) return "outdated";
-      if (!object || object.size !== chunk.size) return "retry";
-    }
+    const valid = await verify(file.chunks);
+    if (!current()) return "outdated";
+    if (!valid) return "retry";
   }
   if (type === "cleanup") await cleanup();
   if (!current()) return "outdated";

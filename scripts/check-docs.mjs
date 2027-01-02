@@ -22,7 +22,7 @@ const dir = "docs/diagrams/";
 const drawings = readdirSync(dir).filter((name) =>
   name.endsWith(".excalidraw"),
 );
-assert.equal(drawings.length, 8);
+assert.equal(drawings.length, 9);
 for (const name of drawings) {
   const scene = JSON.parse(read(dir + name));
   const svg = name.replace(".excalidraw", ".svg");

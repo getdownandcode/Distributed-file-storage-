@@ -8,13 +8,15 @@ export const browserLink = async (owner = false) =>
   "http://localhost:8819/#" + encodeURIComponent(await signLink(secret, owner));
 export const token = await issue(secret, "alex", "studio");
 export const origin = "http://127.0.0.1:8819";
-export async function start(state = ".local/test-state") {
+export async function start(state = ".local/test-state", hosted = false) {
+  const config = hosted ? ["-c", "wrangler.hosted.json"] : [];
   execFileSync(
     "node_modules/.bin/wrangler",
     [
       "d1",
       "execute",
-      "directory",
+      hosted ? "file-lab-directory" : "directory",
+      ...config,
       "--local",
       "--persist-to",
       state,
@@ -26,6 +28,7 @@ export async function start(state = ".local/test-state") {
     "node_modules/.bin/wrangler",
     [
       "dev",
+      ...config,
       "--local",
       "--port",
       "8819",

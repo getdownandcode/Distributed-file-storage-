@@ -49,7 +49,11 @@ export function track(video: HTMLVideoElement) {
 export async function dashboard() {
   const r = await fetch("/metrics");
   if (!r.ok) return;
-  const queue = (await r.json()) as { lag: number[]; dead: number };
+  const queue = (await r.json()) as {
+    lag: number[];
+    dead: number;
+    shards?: { shard: number; bytes: number }[];
+  };
   const rows = [
     [
       "Upload rate",
@@ -71,6 +75,15 @@ export async function dashboard() {
     ["Queue lag · p50 / p95", percentiles(queue.lag)],
     ["Dead letters", String(queue.dead)],
   ];
+  if (queue.shards) {
+    for (let i = 0; i < 8; i++) {
+      const bytes = queue.shards.find((row) => row.shard === i)?.bytes ?? 0;
+      rows.push([
+        "Shard " + (i + 1) + " · reserved",
+        (bytes / 1048576).toFixed(1) + " / 448 MiB",
+      ]);
+    }
+  }
   panel.replaceChildren();
   for (const [key, value] of rows) {
     const row = document.createElement("div");

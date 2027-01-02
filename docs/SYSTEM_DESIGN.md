@@ -1,6 +1,6 @@
 # Distributed file storage
 
-These diagrams describe the full local R2 implementation. The [limited hosted profile](../HOSTING.md) uses SQLite pages for chunk bytes.
+Both profiles accept 2 GiB files. The local lab uses R2. The [hosted profile](../HOSTING.md) distributes chunk data across eight SQLite Durable Objects.
 
 ## 1. Problem
 
@@ -172,3 +172,17 @@ The shortcut grants Alex permission to manage sign-in. A guest link grants only 
 `/auth/logout` deletes the current session. The owner shortcut enables `/auth/reset`, which removes the member’s passkeys and browser sessions for that workspace. See [recovery and guest access](../HOSTING.md). Separate one-hour bearer JWTs serve API scripts. Their audience differs from a login link’s. Reset does not cancel these tokens or unused links. Removing membership blocks file access immediately.
 
 Cloudflare Access checkout required accepting potential charges, so this lab uses the existing Worker and D1. There is no public registration or email recovery. Protect the signing key on the Mac. Run `npm run passkeys` with Chrome installed to exercise registration, sign-in, sign-out and revocation with a virtual authenticator in local test storage.
+
+## 18. Hosted storage
+
+![Hosted storage](diagrams/09-hosted-storage.svg)
+
+[Editable diagram](diagrams/09-hosted-storage.excalidraw) · [Placement logic](../src/shards.ts) · [Page storage](../src/sqlite-bytes.ts)
+
+**Write.** The workspace coordinator records the hash, size and selected shard in SQLite before sending the chunk. It chooses the shard with the fewest reserved bytes. A retry for the same hash reuses that location. The shard checks SHA-256 and saves 256 KiB pages in a transaction. Only then does the coordinator mark that chunk ready. An interrupted upload has no visible file until commit.
+
+**Seek.** Suppose a player asks for bytes that span two chunks. The coordinator finds the two hashes in the manifest, looks up their locations and streams just the overlapping ranges in order. Each shard reads the pages covering its part of the request. A seek near the end skips earlier chunks.
+
+**Verify and reclaim.** A queue job groups hashes by shard and requests sizes once per group. Cleanup marks unreferenced chunks as deleting before contacting the shards. It removes placement records after the deletes succeed. Retries can safely delete the same pages again. Files from the original single-object deployment remain readable on the coordinator.
+
+**Trade-offs.** The eight shards hold different chunks. There is no application-level replica. A missing shard can interrupt playback, and each workspace still relies on one metadata coordinator. The least-filled calculation scans the placement table on each new write. That is simple for hundreds of chunks. At larger scales, maintain per-shard counters in the reservation transaction.

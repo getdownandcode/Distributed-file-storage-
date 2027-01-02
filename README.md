@@ -4,10 +4,16 @@ Upload a movie, close the tab halfway through, and finish it later. Open a secon
 
 ## Choose a demo
 
-- **[Cloudflare demo](https://distributed-file-lab.amarkerpala59.workers.dev)** runs on Workers Free. Access is private. On the owner's Mac, double-click **Open hosted demo.command** in the project folder. Choose **Manage sign-in → Add passkey**. Next time use **Sign in with a passkey** at the public URL. File bytes live in SQLite Durable Objects, with a 32 MiB limit per file and 64 MiB for the workspace. See [hosted setup](HOSTING.md).
+- **[Cloudflare demo](https://distributed-file-lab.amarkerpala59.workers.dev)** runs on Workers Free. Access is private. On the owner's Mac, double-click **Open hosted demo.command** in the project folder. Choose **Manage sign-in → Add passkey**. Next time use **Sign in with a passkey** at the public URL. Upload up to **2 GiB per file**. Eight SQLite Durable Objects share a 3.5 GiB budget for unique chunks. Open **Metrics** to see how the bytes are distributed. See [hosted setup](HOSTING.md).
 - **Local lab** runs the full R2 version, including the movie and 1.5 GB tests. Wrangler simulates all services locally. No cloud account is required. Use this mode for the steps below.
 
 [GitHub Actions](https://github.com/getdownandcode/Distributed-file-storage-/actions) checks both storage profiles on pushes to main and on pull requests.
+
+## Try a large video on Cloudflare
+
+Choose a 1–2 GB MP4. Wait for the first scan to finish, then reload during the upload. Select the same file in the same browser profile. The app scans it again and transfers only missing chunks. Click **Play** after the file appears and jump near the end. For a second device, create a [viewer link](HOSTING.md#give-a-guest-access).
+
+![Hosted storage](docs/diagrams/09-hosted-storage.svg)
 
 ## Start the local lab
 
@@ -40,6 +46,7 @@ A browser session lasts one hour. Stop the server with Control-C and run `npm ru
 | `npm test` | Type checks, Node tests, Workers tests including 100 interrupted uploads, and the UI build |
 | `npm run ci` | The above plus real local HTTP and process restart tests |
 | `npm run all` | CI, movie preparation, browser playback, all nine benchmarks, both variants and a temporary 1.5 GB file |
+| `npm run capacity` | Locally store 2 GiB across eight SQLite objects, stream it back, compare SHA-256 and discard the temporary state |
 | `npm run measure` | Regenerate [BENCHMARKS.md](BENCHMARKS.md) from prepared data |
 
 Run the full suite with the demo stopped. It needs Chrome and port 8819. The demo uses port 8787. The first full run fetches the movie archive. It rewrites generated data and the benchmark report. Use `scripts/prepare-data "/absolute/path/to/movie.mov"` to prepare your own MP4-compatible source. The automated seek test expects a film longer than eight minutes.
@@ -62,6 +69,7 @@ The local movie experiment sent **1.219%** after a 1 MiB middle insertion. See [
 | [Chunker](shared/chunk.ts) and [upload client](shared/upload.ts) | Reproducible cuts, batching and retries |
 | [Worker](src/index.ts) and [auth](src/auth.ts) | Token, workspace role and routing |
 | [Workspace](src/workspace.ts) and [store](src/store.ts) | Why files only appear after commit |
+| [Hosted storage](src/shards.ts) | Chunk placement, retries and reads across eight storage objects |
 | [Streaming](src/content.ts) and [jobs](src/jobs.ts) | Byte offsets, outbox and duplicate delivery |
 | [Browser](web/main.ts) and [metrics](web/metrics.ts) | Resume state, playback and percentiles |
 

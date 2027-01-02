@@ -1,9 +1,6 @@
 import { requireInput } from "./store";
 
 const pageSize = 256 * 1024;
-export const hostedFileLimit = 32 * 1024 * 1024;
-const workspaceLimit = 64 * 1024 * 1024;
-
 // The hosted demo uses the same chunk keys as R2 but stores small SQLite
 // rows. There are no Cloudflare object-storage subscriptions in this profile.
 export class SQLiteBytes {
@@ -12,14 +9,11 @@ export class SQLiteBytes {
    key TEXT NOT NULL, page INTEGER NOT NULL, bytes BLOB NOT NULL,
    PRIMARY KEY(key,page))`);
   }
-  private size(key?: string) {
-    const where = key === undefined ? "" : " WHERE key=?";
-    const args = key === undefined ? [] : [key];
+  private size(key: string) {
     return this.storage.sql
       .exec<{ size: number }>(
-        "SELECT coalesce(sum(length(bytes)),0) AS size FROM chunk_pages" +
-          where,
-        ...args,
+        "SELECT coalesce(sum(length(bytes)),0) AS size FROM chunk_pages WHERE key=?",
+        key,
       )
       .one().size;
   }
@@ -32,11 +26,6 @@ export class SQLiteBytes {
     requireInput(actual === options.sha256, "Checksum mismatch", 422);
     this.storage.transactionSync(() => {
       this.storage.sql.exec("DELETE FROM chunk_pages WHERE key=?", key);
-      requireInput(
-        this.size() + bytes.byteLength <= workspaceLimit,
-        "Hosted workspace limit reached (64 MiB). Delete files and wait for cleanup.",
-        413,
-      );
       for (let offset = 0; offset < bytes.byteLength; offset += pageSize) {
         this.storage.sql.exec(
           "INSERT INTO chunk_pages VALUES(?,?,?)",

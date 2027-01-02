@@ -1,6 +1,6 @@
 import { readSession } from "./sessions";
 import { verify } from "../shared/token";
-export type Bindings = Env & { TOKEN_SECRET: string };
+export type Bindings = Env & { TOKEN_SECRET: string; FILE_LIMIT?: RateLimit };
 export async function authorize(request: Request, env: Bindings) {
   const auth = request.headers.get("Authorization");
   const token = auth?.match(/^Bearer (.+)$/)?.[1];
@@ -10,7 +10,7 @@ export async function authorize(request: Request, env: Bindings) {
   if (!identity)
     return Response.json({ error: "Sign in again" }, { status: 401 });
   const { workspace, user } = identity;
-  if (!(await env.LIMIT.limit({ key: user })).success)
+  if (!(await (env.FILE_LIMIT ?? env.LIMIT).limit({ key: user })).success)
     return Response.json({ error: "Slow down" }, { status: 429 });
   const member = await env.DIRECTORY.prepare(
     "SELECT role FROM members WHERE workspace_id=? AND user_id=?",

@@ -17,9 +17,12 @@ it("rejects oversized files and corrupted bytes, reads across SQLite pages and c
     size: bytes.length,
     sha256: hash,
   };
-  expect((await call("/uploads", { ...upload, size: 33554433 })).status).toBe(
-    413,
+  expect((await call("/uploads", { ...upload, size: 2 ** 31 })).status).toBe(
+    200,
   );
+  expect(
+    (await call("/uploads", { ...upload, size: 2 ** 31 + 1 })).status,
+  ).toBe(413);
   const { fileId, uploadId } = await (
     await call("/uploads", upload)
   ).json<{ fileId: string; uploadId: string }>();
@@ -54,4 +57,49 @@ it("rejects oversized files and corrupted bytes, reads across SQLite pages and c
       await call(root + "/check", { chunks: [{ hash, size: bytes.length }] })
     ).json(),
   ).toEqual({ missing: [hash] });
+});
+
+it("commits a 2 GiB deduplicated manifest and seeks across shards near EOF", async () => {
+  const stub = env.WORKSPACES.getByName("large");
+  const base = "https://local";
+  const post = (path: string, data: unknown) =>
+    stub.fetch(base + path, { method: "POST", body: JSON.stringify(data) });
+  const size = 2 ** 31;
+  const { fileId, uploadId } = await (
+    await post("/uploads", {
+      fileName: "large.mp4",
+      baseVersion: 0,
+      sha256: "a".repeat(64),
+      size,
+    })
+  ).json<{ fileId: string; uploadId: string }>();
+  const root = "/uploads/" + uploadId;
+  const parts: { hash: string; size: number }[] = [];
+  for (let i = 0; i < 8; i++) {
+    const body = new Uint8Array(2 ** 20).fill(i);
+    const hash = bytesToHex(sha256(body));
+    expect(
+      (
+        await stub.fetch(base + root + "/chunks/" + hash, {
+          method: "PUT",
+          body,
+        })
+      ).status,
+    ).toBe(204);
+    parts.push({ hash, size: body.length });
+  }
+  const chunks = Array.from({ length: 2048 }, (_, i) => parts[i % 8]);
+  expect((await post(root + "/commit", { chunks })).status).toBe(200);
+  const metrics = await (
+    await stub.fetch(base + "/metrics")
+  ).json<{ shards: unknown[] }>();
+  expect(metrics.shards).toHaveLength(8);
+  const boundary = size - 2 ** 20;
+  const read = await stub.fetch(base + "/files/" + fileId + "/content", {
+    headers: { Range: `bytes=${boundary - 2}-${boundary + 1}` },
+  });
+  expect(read.headers.get("Content-Range")).toBe(
+    `bytes ${boundary - 2}-${boundary + 1}/${size}`,
+  );
+  expect([...new Uint8Array(await read.arrayBuffer())]).toEqual([6, 6, 7, 7]);
 });

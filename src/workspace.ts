@@ -1,4 +1,4 @@
-import { SQLiteBytes, hostedFileLimit } from "./sqlite-bytes";
+import { ShardedBytes, type ChunkShard } from "./shards";
 import { publish, runJob, type Job } from "./jobs";
 import { content } from "./content";
 import { DurableObject } from "cloudflare:workers";
@@ -15,7 +15,12 @@ export class WorkspaceDO extends DurableObject<Env> {
   private hosted =
     "FILE_STORAGE" in this.env && this.env.FILE_STORAGE === "sqlite";
   private bucket = this.hosted
-    ? new SQLiteBytes(this.ctx.storage)
+    ? new ShardedBytes(
+        this.ctx.storage,
+        (this.env as Env & { SHARDS: DurableObjectNamespace<ChunkShard> })
+          .SHARDS,
+        this.ctx.id.name!,
+      )
     : this.env.BYTES;
   private writing = new Set<string>();
   private key(hash: string) {
@@ -49,7 +54,14 @@ export class WorkspaceDO extends DurableObject<Env> {
       const { dead } = sql
         .exec("SELECT COUNT(*) AS dead FROM outbox WHERE dead=1")
         .one();
-      return Response.json({ lag, dead });
+      const shards = this.hosted
+        ? sql
+            .exec(
+              "SELECT shard,sum(size) AS bytes FROM placements GROUP BY shard ORDER BY shard",
+            )
+            .toArray()
+        : undefined;
+      return Response.json({ lag, dead, shards });
     }
     if (method === "GET" && path === "/files")
       return Response.json(
@@ -78,8 +90,8 @@ export class WorkspaceDO extends DurableObject<Env> {
       requireInput(body, "Missing input");
       if (this.hosted)
         requireInput(
-          Number(body.size) <= hostedFileLimit,
-          "Hosted files must be at most 32 MiB",
+          Number(body.size) <= 2 ** 31,
+          "Hosted files must be at most 2 GiB",
           413,
         );
       return Response.json(this.store.create(body));
@@ -116,10 +128,20 @@ export class WorkspaceDO extends DurableObject<Env> {
     if (!pending || pending > time) await this.ctx.storage.setAlarm(time);
   }
   processJob(job: Job, dead = false) {
+    const bucket = this.bucket;
     return runJob(
       this.store,
       job,
-      (h) => this.bucket.head(this.key(h)),
+      async (chunks) => {
+        if (bucket instanceof ShardedBytes)
+          return bucket.verify(
+            chunks.map((c) => ({ key: this.key(c.hash), size: c.size })),
+          );
+        for (const c of chunks)
+          if ((await bucket.head(this.key(c.hash)))?.size !== c.size)
+            return false;
+        return true;
+      },
       () => this.collect(),
       dead,
     );
@@ -139,7 +161,16 @@ export class WorkspaceDO extends DurableObject<Env> {
         "SELECT 1 FROM chunks c WHERE NOT EXISTS (SELECT 1 FROM version_chunks WHERE hash=c.hash) LIMIT 1",
       )
       .toArray();
-    if (orphan.length) await this.schedule();
+    if (orphan.length) {
+      const eligible = this.store.sql
+        .exec(
+          "SELECT 1 FROM chunks c WHERE last_used_at<=? AND NOT EXISTS (SELECT 1 FROM version_chunks WHERE hash=c.hash) LIMIT 1",
+          Date.now() - Number(this.env.GC_GRACE_MS),
+        )
+        .toArray();
+      if (eligible.length) await this.ctx.storage.setAlarm(Date.now() + 1000);
+      else await this.schedule();
+    }
   }
   private collecting = false;
   async collect() {
@@ -203,6 +234,7 @@ export class WorkspaceDO extends DurableObject<Env> {
       try {
         await this.bucket.put(this.key(hash), request.body, {
           sha256: hash,
+          size,
         });
       } catch (error) {
         if (/checksum|digest|sha256/i.test(String(error)))

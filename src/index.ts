@@ -1,3 +1,4 @@
+export { ChunkShard } from "./shards";
 import { authRoute } from "./passkeys";
 import type { Job } from "./jobs";
 import { authorize, type Bindings } from "./auth";

@@ -46,4 +46,10 @@ Two passes through the same local benchmark selected different winners. The firs
 
 ## Separate free hosting profile
 
-The local system remains the R2 reference implementation. [R2 setup](https://developers.cloudflare.com/r2/get-started/) requires activation and [usage above the allowance](https://developers.cloudflare.com/r2/pricing/) can cost money. The separate hosted configuration uses [SQLite Durable Objects on Workers Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) with smaller file and workspace limits. This keeps the storage experiment online without enabling R2 billing. The [hosting guide](HOSTING.md) explains access and deployment.
+The local system remains the R2 reference implementation. [R2 setup](https://developers.cloudflare.com/r2/get-started/) requires activation and [usage above the allowance](https://developers.cloudflare.com/r2/pricing/) can cost money. The separate hosted configuration uses [SQLite Durable Objects on Workers Free](https://developers.cloudflare.com/durable-objects/platform/pricing/) with the same 2 GiB file limit. This keeps the storage experiment online without enabling R2 billing. The [hosting guide](HOSTING.md) explains access and deployment.
+
+## Why eight storage objects?
+
+[Cloudflare’s Durable Object limits](https://developers.cloudflare.com/durable-objects/platform/limits/) give Free accounts 5 GB across the account and 1 GB per SQLite object. A single object cannot hold a 2 GiB video. Eight 448 MiB allocations give the demo 3.5 GiB of chunk capacity with room for SQLite overhead and metadata. Other projects and daily usage can reduce the effective capacity. A 5 GB video exceeds this design.
+
+The coordinator assigns chunks by reserved bytes so uneven chunk sizes stay balanced. Keeping the placement beside the manifest makes retries deterministic. Local R2 keeps its original path. [The diagram and example](docs/SYSTEM_DESIGN.md#18-hosted-storage) trace a read across shard boundaries.
