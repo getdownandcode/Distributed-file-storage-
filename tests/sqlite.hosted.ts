@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env } from "cloudflare:workers";
 import { it, expect } from "vitest";
 import { bytesToHex } from "@noble/hashes/utils.js";
@@ -51,6 +52,13 @@ it("rejects oversized files and corrupted bytes, reads across SQLite pages and c
     hash,
   );
   expect((await stub.fetch(url, { method: "DELETE" })).status).toBe(204);
+  await stub.collect();
+  // Keep the normal grace period during upload. Only age the deleted file.
+  await runInDurableObject(stub, (_, state) => {
+    const sql = state.storage.sql;
+    expect(sql.exec("SELECT hash FROM chunks").one().hash).toBe(hash);
+    sql.exec("UPDATE chunks SET last_used_at=0 WHERE hash=?", hash);
+  });
   await stub.collect();
   expect(
     await (
