@@ -15,6 +15,12 @@ Choose a 1–2 GB MP4. Wait for the first scan to finish, then reload during the
 
 ![Hosted storage](docs/diagrams/09-hosted-storage.svg)
 
+## Watch another browser update
+
+Open the same workspace in two browsers. Leave **Metrics** open in one and upload a file in the other. Watch verification, metadata and cleanup finish. Switch back to **Files**, then create a new version or delete the file in the editor. The second browser updates automatically.
+
+**Live** indicates a WebSocket connection. **HTTP · 15s** means visible tabs refresh every 15 seconds while the socket reconnects. Both views also have a manual Refresh button. See the [sequence diagram](docs/SYSTEM_DESIGN.md#19-live-workspace-updates).
+
 ## Start the local lab
 
 Use Node.js 24, npm and a recent Chrome browser. The full movie tests also use FFmpeg, Python 3, curl and unzip. The scripts were tested on macOS.
@@ -46,6 +52,7 @@ A browser session lasts one hour. Stop the server with Control-C and run `npm ru
 | `npm test` | Type checks, Node tests, Workers tests including 100 interrupted uploads, and the UI build |
 | `npm run ci` | The above plus real local HTTP and process restart tests |
 | `npm run all` | CI, movie preparation, browser playback, all nine benchmarks, both variants and a temporary 1.5 GB file |
+| `npm run events` | Test live updates, background jobs, blocked sockets and reconnection in three isolated Chrome sessions |
 | `npm run capacity` | Locally store 2 GiB across eight SQLite objects, stream it back, compare SHA-256 and discard the temporary state |
 | `npm run measure` | Regenerate [BENCHMARKS.md](BENCHMARKS.md) from prepared data |
 
@@ -55,7 +62,7 @@ Actual sample output from a clean checkout
 
 ```text
 ℹ pass 2
-Tests  13 passed (13)
+Tests  14 passed (14)
 Authenticated: { user: 'alex', workspace: 'studio', role: 'editor' }
 Restart recovery passed. Sent 74 of 111 bytes
 ```

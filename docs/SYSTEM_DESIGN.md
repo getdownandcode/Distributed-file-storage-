@@ -47,7 +47,8 @@ Use a signed bearer token or a browser session cookie. Every file request verifi
 | GET /files/:id/manifest | Current version, whole-file hash and ordered offsets |
 | GET /files/:id/content | Single byte range, bounded to 16 MiB |
 | DELETE /files/:id | Hide the file and drop references for all its versions |
-| GET /metrics | Last 500 completed job latencies in milliseconds and cumulative dead-letter count |
+| GET /events | Same-origin browser WebSocket upgrade for workspace notifications |
+| GET /metrics | Job states, cleanup counts, last 500 job latencies, dead letters and hosted shard usage |
 
 A new upload starts at base version zero. An update requires a known file and a positive base version. A 401 requires signing in again, 403 denies access, 409 asks the uploader to recheck, 410 ends an expired session, 422 signals a checksum failure and 429 indicates throttling.
 
@@ -186,3 +187,16 @@ Cloudflare Access checkout required accepting potential charges, so this lab use
 **Verify and reclaim.** A queue job groups hashes by shard and requests sizes once per group. Cleanup marks unreferenced chunks as deleting before contacting the shards. It removes placement records after the deletes succeed. Retries can safely delete the same pages again. Files from the original single-object deployment remain readable on the coordinator.
 
 **Trade-offs.** The eight shards hold different chunks. There is no application-level replica. A missing shard can interrupt playback, and each workspace still relies on one metadata coordinator. The least-filled calculation scans the placement table on each new write. That is simple for hundreds of chunks. At larger scales, maintain per-shard counters in the reservation transaction.
+
+## 19. Live workspace updates
+
+![Live workspace updates](diagrams/10-live-updates.svg)
+
+[Editable diagram](diagrams/10-live-updates.excalidraw) · [Workspace events](../src/live.ts) · [Browser connection](../web/live.ts)
+
+1. The Worker checks the browser origin, session and workspace membership. The workspace Durable Object accepts the socket with Cloudflare’s [WebSocket Hibernation API](https://developers.cloudflare.com/durable-objects/best-practices/websockets/). A session hash groups connections from the same browser. The coordinator checks D1 again before sending an update.
+2. A committed upload, new version or deletion triggers a `files` signal. The browser fetches the file list and any open dashboard. If the video being played changed or disappeared, playback stops so a seek cannot silently switch versions.
+3. Queue publication, job completion, dead letters and cleanup trigger a `metrics` signal. During uploads the coordinator also signals shard usage at most once every three seconds while active. The dashboard shows up to 30 recent job records for current versions. A completed cleanup sweep can leave unreferenced chunks waiting for the grace period. Upload and playback timings belong to the current tab.
+4. The browser combines signals arriving within 150 ms and ignores stale responses. A client ping checks connection health. When disconnected, visible tabs poll every 15 seconds and retry the socket with exponential backoff up to one minute. Reconnection and returning to the tab trigger a fresh snapshot. No replay log is needed.
+
+The socket is read-only. File bytes, names and job details travel through authenticated HTTP requests. A failed notification cannot undo a commit. A missed signal can leave the display stale until the next update, manual refresh, tab focus or reconnection.

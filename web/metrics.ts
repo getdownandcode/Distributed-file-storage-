@@ -1,3 +1,4 @@
+import { snapshot } from "./live";
 import type { upload } from "../shared/upload";
 type Result = Awaited<ReturnType<typeof upload>>;
 const firstBytes: number[] = [],
@@ -46,14 +47,39 @@ export function track(video: HTMLVideoElement) {
     void dashboard();
   };
 }
-export async function dashboard() {
-  const r = await fetch("/metrics");
-  if (!r.ok) return;
-  const queue = (await r.json()) as {
-    lag: number[];
-    dead: number;
-    shards?: { shard: number; bytes: number }[];
+type Metrics = {
+  jobs: {
+    name: string;
+    version: number;
+    type: "verify" | "metadata" | "cleanup";
+    status: string;
+  }[];
+  cleanup: { unreferenced: number; deleting: number };
+  lag: number[];
+  dead: number;
+  shards?: { shard: number; bytes: number }[];
+};
+export const dashboard = snapshot<Metrics>("/metrics", (queue) => {
+  const { unreferenced, deleting } = queue.cleanup;
+  document.querySelector("#cleanup")!.textContent =
+    "Unreferenced chunks · " + unreferenced + "   /   Deleting · " + deleting;
+  const jobs = document.querySelector("#jobs")!;
+  jobs.textContent = queue.jobs.length ? "" : "No background jobs yet";
+  const labels = {
+    verify: "Verification",
+    cleanup: "Cleanup sweep",
+    metadata: "Metadata",
   };
+  for (const job of queue.jobs) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML = "<strong></strong><span></span><small></small>";
+    row.children[0].textContent = job.name + " · v" + job.version;
+    row.children[1].textContent = labels[job.type];
+    row.children[2].textContent = job.status;
+    row.setAttribute("data-status", job.status);
+    jobs.append(row);
+  }
   const rows = [
     [
       "Upload rate",
@@ -96,4 +122,4 @@ export async function dashboard() {
     last?.latencies
       .map((n, i) => "#" + (i + 1) + " · " + n.toFixed(1) + " ms")
       .join("   ") || "No PUT requests yet";
-}
+});

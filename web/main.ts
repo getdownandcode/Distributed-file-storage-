@@ -1,3 +1,4 @@
+import { subscribe, snapshot } from "./live";
 import { authenticate } from "./auth";
 import { track, probe, recorded, attemptingResume, dashboard } from "./metrics";
 import { upload } from "../shared/upload";
@@ -27,19 +28,23 @@ if (hosted) {
   get("#drop p").textContent =
     "2 GiB per file · 3.5 GiB shared across eight storage shards";
 }
-async function refresh() {
-  const response = await fetch("/files");
-  if (!response.ok) {
-    statusLine.textContent = hosted
-      ? "Session expired. Reload to sign in."
-      : "Open the private link printed by npm run demo.";
-    return;
+const refresh = snapshot<
+  { id: string; name: string; current_version: number }[]
+>("/files", (files) => {
+  if (
+    video.dataset.id &&
+    !files.some(
+      (file) =>
+        file.id === video.dataset.id &&
+        String(file.current_version) === video.dataset.version,
+    )
+  ) {
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    delete video.dataset.id;
+    get("article").hidden = true;
   }
-  const files = (await response.json()) as {
-    id: string;
-    name: string;
-    current_version: number;
-  }[];
   const list = get("#files");
   list.replaceChildren();
   if (!files.length) list.innerHTML = '<div class="row">No files yet</div>';
@@ -56,6 +61,8 @@ async function refresh() {
       play.onclick = () => {
         get("article").hidden = false;
         get("#title").textContent = file.name;
+        video.dataset.id = file.id;
+        video.dataset.version = String(file.current_version);
         video.src = "/files/" + file.id + "/content";
         void probe(video.src);
         video
@@ -91,7 +98,7 @@ async function refresh() {
     }
     list.append(row);
   }
-}
+});
 function hash(file: File) {
   return new Promise<Manifest>((resolve, reject) => {
     const worker = new Worker(new URL("./hash.worker.ts", import.meta.url), {
@@ -185,5 +192,6 @@ if (account) {
   editor = account.role === "editor";
   choose.disabled = !editor;
   get("#drop").hidden = !editor;
+  subscribe(refresh, dashboard);
   await refresh();
 }

@@ -28,7 +28,8 @@
     "hosted:deploy": "npm run ci && wrangler deploy -c wrangler.hosted.json --keep-vars",
     "hosted:viewer": "node scripts/hosted.mjs viewer",
     "passkeys": "node scripts/disk.mjs && vite build web && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/passkeys.mjs",
-    "capacity": "node scripts/disk.mjs 3500000000 && node scripts/capacity.mjs"
+    "capacity": "node scripts/disk.mjs 3500000000 && node scripts/capacity.mjs",
+    "events": "node scripts/disk.mjs && vite build web && wrangler d1 execute directory --local --persist-to .local/test-state --file=db/directory.sql && node scripts/events.mjs"
   },
   "dependencies": {
     "@noble/hashes": "2.5.1",

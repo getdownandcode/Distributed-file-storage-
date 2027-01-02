@@ -41,6 +41,7 @@ export async function publish(
       Date.now(),
       event.id,
     );
+  return events.length;
 }
 export async function runJob(
   store: Store,
@@ -93,4 +94,25 @@ export async function runJob(
     id,
   );
   return update.rowsWritten ? "done" : "duplicate";
+}
+
+// Join only the visible version so superseded and deleted jobs cannot look stuck.
+export function background(sql: SqlStorage) {
+  const jobs = sql
+    .exec(
+      `SELECT f.name, f.current_version AS version, o.type,
+    CASE WHEN o.done_at IS NOT NULL THEN 'Complete' WHEN o.dead=1 THEN 'Failed'
+    WHEN o.published_at IS NULL THEN 'Pending' ELSE 'Queued' END AS status
+    FROM files f JOIN outbox o ON o.id=f.id||'/'||f.current_version||'/'||o.type
+    WHERE f.deleted_at IS NULL ORDER BY o.created_at DESC, o.id LIMIT 30`,
+    )
+    .toArray();
+  const cleanup = sql
+    .exec(
+      `SELECT count(*) AS unreferenced,
+    count(CASE WHEN state='deleting' THEN 1 END) AS deleting FROM chunks c
+    WHERE NOT EXISTS (SELECT 1 FROM version_chunks WHERE hash=c.hash)`,
+    )
+    .one();
+  return { jobs, cleanup };
 }

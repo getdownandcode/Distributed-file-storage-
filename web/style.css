@@ -256,3 +256,42 @@ summary {
     font-size: 12px;
   }
 }
+#connection {
+  margin-left: auto;
+  align-self: center;
+  font-size: 13px;
+  color: #825114;
+}
+#connection::before {
+  content: "";
+  display: inline-block;
+  background: currentColor;
+  border-radius: 50%;
+  width: 7px;
+  height: 7px;
+  margin-right: 6px;
+}
+#connection[data-live="true"],
+#jobs [data-status="Complete"] small {
+  color: #007555;
+}
+#jobs {
+  padding: 12px 18px;
+  border: 1px solid #dde3ee;
+  background: white;
+  border-radius: 12px;
+  margin-bottom: 26px;
+  font-size: 14px;
+}
+#jobs .row {
+  min-height: 42px;
+}
+#jobs small {
+  font-size: 13px;
+  color: #825114;
+  min-width: 68px;
+  text-align: right;
+}
+#jobs [data-status="Failed"] small {
+  color: #ac2323;
+}

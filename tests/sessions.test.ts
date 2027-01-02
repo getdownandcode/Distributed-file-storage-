@@ -95,3 +95,22 @@ it("enforces viewer permissions and expiration on every request", async () => {
   );
   expect((await call("/me", undefined, cookie)).status).toBe(401);
 });
+it("requires a same-origin browser session and an upgrade for live events", async () => {
+  const cookie = sessionCookie(
+    await call("/auth/exchange", { token: await signLink(secret) }),
+  );
+  expect((await call("/events", undefined, cookie)).status).toBe(426);
+  for (const [origin, value, status] of [
+    [site, "", 401],
+    ["https://other.example", cookie, 403],
+    ["", cookie, 403],
+  ] as const) {
+    const res = await worker.fetch(
+      new Request(site + "/events", {
+        headers: { Origin: origin, Cookie: value, Upgrade: "websocket" },
+      }),
+      { ...env, TOKEN_SECRET: secret },
+    );
+    expect(res.status).toBe(status);
+  }
+});

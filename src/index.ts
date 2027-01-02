@@ -39,6 +39,16 @@ export default {
           return Response.json({ error: "Please retry" }, { status: 503 });
         })
       : await authorize(request, env);
+    if (path === "/events" && !(member instanceof Response)) {
+      if (!origin || request.headers.has("Authorization"))
+        return new Response(null, { status: 403 });
+      if (
+        request.method !== "GET" ||
+        request.headers.get("Upgrade")?.toLowerCase() !== "websocket"
+      )
+        return new Response(null, { status: 426 });
+      return env.WORKSPACES.getByName(member.workspace).fetch(request);
+    }
     const upstream =
       member instanceof Response
         ? member

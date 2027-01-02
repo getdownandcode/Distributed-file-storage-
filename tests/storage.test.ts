@@ -201,5 +201,7 @@ it("reports durable job lag and dead letter counts", async () => {
   expect(await res.json()).toEqual({
     lag: expect.any(Array),
     dead: expect.any(Number),
+    jobs: expect.any(Array),
+    cleanup: { unreferenced: expect.any(Number), deleting: expect.any(Number) },
   });
 });

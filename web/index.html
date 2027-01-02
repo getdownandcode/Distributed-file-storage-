@@ -88,6 +88,7 @@
       <nav>
         <button class="quiet" aria-selected="true">Files</button
         ><button class="quiet" aria-selected="false">Metrics</button>
+        <span id="connection" role="status">Connecting…</span>
       </nav>
       <div id="library">
         <h1>Files</h1>
@@ -138,6 +139,10 @@
           Last upload and playback in this tab. Queue statistics cover the
           workspace.
         </p>
+        <h2>Background jobs</h2>
+        <p id="cleanup"></p>
+        <div id="jobs"></div>
+        <h2>Performance</h2>
         <dl id="metrics"></dl>
         <details>
           <summary>Individual PUT times</summary>

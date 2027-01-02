@@ -1,5 +1,6 @@
+import { WorkspaceEvents } from "./live";
 import { ShardedBytes, type ChunkShard } from "./shards";
-import { publish, runJob, type Job } from "./jobs";
+import { background, publish, runJob, type Job } from "./jobs";
 import { content } from "./content";
 import { DurableObject } from "cloudflare:workers";
 import {
@@ -11,6 +12,16 @@ import {
   maxChunk,
 } from "./store";
 export class WorkspaceDO extends DurableObject<Env> {
+  private events = new WorkspaceEvents(this.ctx, this.env.DIRECTORY);
+  webSocketMessage(ws: WebSocket) {
+    ws.close(1008, "Read-only connection");
+  }
+  webSocketClose(ws: WebSocket) {
+    ws.close();
+  }
+  webSocketError(ws: WebSocket) {
+    ws.close(1011, "Reconnect");
+  }
   private store = new Store(this.ctx.storage.sql);
   private hosted =
     "FILE_STORAGE" in this.env && this.env.FILE_STORAGE === "sqlite";
@@ -44,6 +55,7 @@ export class WorkspaceDO extends DurableObject<Env> {
     const { method } = request;
     const path = new URL(request.url).pathname;
     const { sql } = this.store;
+    if (path === "/events") return this.events.subscribe(request);
     if (method === "GET" && path === "/metrics") {
       const lag = sql
         .exec<{ ms: number }>(
@@ -61,7 +73,7 @@ export class WorkspaceDO extends DurableObject<Env> {
             )
             .toArray()
         : undefined;
-      return Response.json({ lag, dead, shards });
+      return Response.json({ lag, dead, shards, ...background(sql) });
     }
     if (method === "GET" && path === "/files")
       return Response.json(
@@ -74,6 +86,7 @@ export class WorkspaceDO extends DurableObject<Env> {
     const deletion = path.match(/^\/files\/([\w-]+)$/);
     if (method === "DELETE" && deletion) {
       this.ctx.storage.transactionSync(() => this.store.remove(deletion[1]));
+      this.events.notify("files");
       await this.schedule();
       return new Response(null, { status: 204 });
     }
@@ -119,6 +132,7 @@ export class WorkspaceDO extends DurableObject<Env> {
     const result = this.ctx.storage.transactionSync(() =>
       this.store.commit(session, parts),
     );
+    if (!session.version) this.events.notify("files");
     await this.ctx.storage.setAlarm(Date.now() + 100);
     return Response.json(result);
   }
@@ -127,9 +141,9 @@ export class WorkspaceDO extends DurableObject<Env> {
     const pending = await this.ctx.storage.getAlarm();
     if (!pending || pending > time) await this.ctx.storage.setAlarm(time);
   }
-  processJob(job: Job, dead = false) {
+  async processJob(job: Job, dead = false) {
     const bucket = this.bucket;
-    return runJob(
+    const outcome = await runJob(
       this.store,
       job,
       async (chunks) => {
@@ -145,9 +159,13 @@ export class WorkspaceDO extends DurableObject<Env> {
       () => this.collect(),
       dead,
     );
+    if (outcome === "done" || outcome === "dead" || outcome === "retry")
+      this.events.notify("metrics");
+    return outcome;
   }
   async alarm() {
-    await publish(this.store.sql, this.ctx.id.name!, this.env.JOBS);
+    if (await publish(this.store.sql, this.ctx.id.name!, this.env.JOBS))
+      this.events.notify("metrics");
     if (
       this.store.sql
         .exec("SELECT 1 FROM outbox WHERE published_at IS NULL LIMIT 1")
@@ -194,12 +212,14 @@ export class WorkspaceDO extends DurableObject<Env> {
         return eligible.map((row) => row.hash);
       });
       if (keys.length) {
+        this.events.notify("metrics");
         await this.bucket.delete(keys.map((hash) => this.key(hash)));
         for (const hash of keys)
           sql.exec(
             "DELETE FROM chunks WHERE hash=? AND state='deleting'",
             hash,
           );
+        this.events.notify("metrics");
       }
     } finally {
       this.collecting = false;
@@ -249,6 +269,7 @@ export class WorkspaceDO extends DurableObject<Env> {
       return new Response(null, { status: 204 });
     } finally {
       this.writing.delete(hash);
+      this.events.progress();
     }
   }
 }
