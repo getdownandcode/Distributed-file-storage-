@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { issue } from "../shared/token.ts";
+import { issue, signLink } from "../shared/token.ts";
 import { upload } from "../shared/upload.ts";
 import { scan } from "../shared/chunk.ts";
 import assert from "node:assert/strict";
@@ -10,11 +10,20 @@ const base = "https://distributed-file-lab.amarkerpala59.workers.dev";
 const path = ".local/hosted-secret.json";
 const { TOKEN_SECRET } = JSON.parse(readFileSync(path, "utf8"));
 const token = await issue(TOKEN_SECRET, "alex", "studio");
-const link = base + "/#" + encodeURIComponent(token);
+const link =
+  base +
+  "/#" +
+  encodeURIComponent(
+    await signLink(
+      TOKEN_SECRET,
+      process.argv[2] === "open",
+      process.argv[2] === "viewer" ? "sam" : "alex",
+    ),
+  );
 if (process.argv[2] === "open") {
   execFileSync("/usr/bin/open", [link]);
-} else if (process.argv[2] === "link") {
-  console.log("Private editor link (one hour)\n" + link);
+} else if (["link", "viewer"].includes(process.argv[2])) {
+  console.log("Single-use link (open within five minutes)\n" + link);
 } else if (process.argv[2] === "check") {
   const headers = { Authorization: "Bearer " + token };
   assert.equal((await fetch(base + "/me")).status, 401);

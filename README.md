@@ -4,7 +4,7 @@ Upload a movie, close the tab halfway through, and finish it later. Open a secon
 
 ## Choose a demo
 
-- **[Cloudflare demo](https://distributed-file-lab.amarkerpala59.workers.dev)** runs on Workers Free. Access is private. On the owner's Mac, double-click **Open hosted demo.command** in the project folder. File bytes live in SQLite Durable Objects, with a 32 MiB limit per file and 64 MiB for the workspace. See [hosted setup](HOSTING.md).
+- **[Cloudflare demo](https://distributed-file-lab.amarkerpala59.workers.dev)** runs on Workers Free. Access is private. On the owner's Mac, double-click **Open hosted demo.command** in the project folder. Choose **Manage sign-in → Add passkey**. Next time use **Sign in with a passkey** at the public URL. File bytes live in SQLite Durable Objects, with a 32 MiB limit per file and 64 MiB for the workspace. See [hosted setup](HOSTING.md).
 - **Local lab** runs the full R2 version, including the movie and 1.5 GB tests. Wrangler simulates all services locally. No cloud account is required. Use this mode for the steps below.
 
 [GitHub Actions](https://github.com/getdownandcode/Distributed-file-storage-/actions) checks both storage profiles on pushes to main and on pull requests.
@@ -19,13 +19,15 @@ npm run setup
 npm run demo
 ```
 
-Open the **private link** printed by the demo in a browser. Wait for Wrangler to report that it is ready. The link signs you in as Alex, an editor in Studio. It expires after one hour. Restart the demo to get a new link. Stop the server with Control-C. Keep the link and the generated `.dev.vars` file private.
+Once Wrangler is ready, open the **one-time link** from the terminal within five minutes. You’ll enter Studio as Alex, an editor. Choose **Manage sign-in → Add passkey** to return later at `http://localhost:8787`. Use localhost consistently. Your hosted passkey is separate.
+
+A browser session lasts one hour. Stop the server with Control-C and run `npm run demo` again for a fresh owner link. Keep the link and `.dev.vars` private. See the [authentication diagram](docs/SYSTEM_DESIGN.md#17-authentication-walkthrough).
 
 ## Try it
 
 1. Choose a file. For the sample film, run `scripts/prepare-data` in another terminal and choose `data/movie.mp4`. The first pass hashes the file.
-2. Close the tab during transfer. Reopen the same link in the same browser profile and select the same file. The browser checks the stored chunks again.
-3. Open the private link in another browser on this Mac. Click **Play**, then jump to 8:00. **Metrics** shows playback timings. Refresh metrics after background jobs finish.
+2. Close the tab during transfer. Reopen `http://localhost:8787` in the same browser profile and select the same file. The browser checks the stored chunks again.
+3. In another browser on this Mac, sign in with your passkey or restart the demo for a new link. Click **Play**, then jump to 8:00. **Metrics** shows playback timings. Refresh metrics after background jobs finish.
 4. Upload the identical file again. The transfer should send zero new chunk bytes. Use **New version** to update an existing file. To try a conflict, open two tabs before updating the same row in each.
 5. **Delete** removes every version of that file. Other files that reuse its chunks stay readable.
 
@@ -46,7 +48,7 @@ Actual sample output from a clean checkout
 
 ```text
 ℹ pass 2
-Tests  10 passed (10)
+Tests  13 passed (13)
 Authenticated: { user: 'alex', workspace: 'studio', role: 'editor' }
 Restart recovery passed. Sent 74 of 111 bytes
 ```

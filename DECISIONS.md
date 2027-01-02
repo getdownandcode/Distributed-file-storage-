@@ -8,7 +8,7 @@ The [Workers testing guide](https://developers.cloudflare.com/workers/testing/vi
 
 ## Separate permission checks, file state and bytes
 
-Check the signed identity against [D1](https://developers.cloudflare.com/d1/platform/limits/) on every request. Derive the storage prefix and [Durable Object](https://developers.cloudflare.com/durable-objects/) from the authorized workspace. Sharing one SQLite transaction boundary per workspace makes it easy to change the visible version and insert the outbox event together. A busy workspace may become a bottleneck. Keep file bytes outside [object storage limits for SQLite](https://developers.cloudflare.com/durable-objects/platform/limits/).
+Check the authenticated identity against [D1](https://developers.cloudflare.com/d1/platform/limits/) on every file request. Derive the storage prefix and [Durable Object](https://developers.cloudflare.com/durable-objects/) from the authorized workspace. Sharing one SQLite transaction boundary per workspace makes it easy to change the visible version and insert the outbox event together. A busy workspace may become a bottleneck. Keep file bytes outside [object storage limits for SQLite](https://developers.cloudflare.com/durable-objects/platform/limits/).
 
 Use the [R2 checksum option](https://developers.cloudflare.com/r2/api/workers/workers-api-reference/) on each PUT. [R2 limits](https://developers.cloudflare.com/r2/platform/limits/) allow one concurrent write per second to the same key. Reserve a hash before writing, let contenders recheck and back off on 429. A ready chunk can be reused within its workspace. During deletion block reuse until the delete completes, then require a fresh PUT. Commit must validate readiness and add references in one transaction. A check alone never guarantees a future commit.
 
@@ -24,9 +24,9 @@ Interpret chunk settings as binary MiB. [FastCDC](https://www.usenix.org/confere
 
 The default client uses four parallel PUTs, a 4 MiB target and batches of 128 entries. This keeps at most 32 MiB of raw upload slices in those four slots, plus hashing, browser and network buffers. The fastest single local result used a different profile. Keeping a stable chunking profile lets users compare versions fairly.
 
-Application limits in this project are choices. A file can be up to 2 GiB with at most 4,096 parts. Each content response covers at most 16 MiB. The rate limiter uses 300 requests per signed user per ten seconds. Sessions expire in 24 hours. The demo link lasts an hour. These values are separate from Cloudflare service limits.
+Application limits in this project are choices. A file can be up to 2 GiB with at most 4,096 parts. Each content response covers at most 16 MiB. The rate limiter uses 300 requests per signed user per ten seconds. Upload sessions expire in 24 hours. Single-use links expire in five minutes and browser sessions in one hour. These values are separate from Cloudflare service limits.
 
-The browser stores the session ID locally and asks the user to reselect the file. This avoids saving a second full copy in the browser. The signed token goes in the URL fragment for the first visit. A same-site cookie lets the native video element issue authenticated range requests. The local demo assumes a trusted machine.
+The browser saves the upload ID locally and asks the user to reselect the file. This avoids keeping a second copy. For sign-in we use passkeys and a server-managed HttpOnly cookie. The browser sends it with native video range requests. D1 lets the owner revoke active sessions. The trade-off is an extra lookup per request. Separate JWTs let command-line tests authenticate without a browser. See the [authentication walkthrough](docs/SYSTEM_DESIGN.md#17-authentication-walkthrough).
 
 ## Keep a recovery path
 

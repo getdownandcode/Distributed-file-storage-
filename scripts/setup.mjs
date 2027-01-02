@@ -9,9 +9,10 @@ if (!existsSync(".dev.vars"))
     "TOKEN_SECRET=" + randomBytes(32).toString("hex") + "\n",
     { mode: 0o600 },
   );
-execFileSync(
-  "wrangler",
-  ["d1", "execute", "directory", "--local", "--file=db/directory.sql"],
-  { stdio: "inherit" },
-);
+for (const file of ["directory", "auth"])
+  execFileSync(
+    "wrangler",
+    ["d1", "execute", "directory", "--local", "--file=db/" + file + ".sql"],
+    { stdio: "inherit" },
+  );
 execFileSync("vite", ["build", "web"], { stdio: "inherit" });

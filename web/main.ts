@@ -1,3 +1,4 @@
+import { authenticate } from "./auth";
 import { track, probe, recorded, attemptingResume, dashboard } from "./metrics";
 import { upload } from "../shared/upload";
 import type { Manifest } from "../shared/chunk";
@@ -26,24 +27,11 @@ if (hosted) {
   get("#drop p").textContent =
     "Hosted demo · 32 MiB per file · 64 MiB per workspace";
 }
-if (location.hash) {
-  sessionStorage.setItem("token", decodeURIComponent(location.hash.slice(1)));
-  history.replaceState(null, "", "/");
-}
-const token = sessionStorage.getItem("token") ?? "";
-if (token)
-  document.cookie =
-    "session=" +
-    token +
-    "; Path=/; SameSite=Strict; Max-Age=3600" +
-    (hosted ? "; Secure" : "");
 async function refresh() {
-  const response = await fetch("/files", {
-    headers: { Authorization: "Bearer " + token },
-  });
+  const response = await fetch("/files");
   if (!response.ok) {
     statusLine.textContent = hosted
-      ? "Private workspace. Open the link from npm run hosted:link on the owner’s Mac."
+      ? "Session expired. Reload to sign in."
       : "Open the private link printed by npm run demo.";
     return;
   }
@@ -95,7 +83,6 @@ async function refresh() {
         if (!confirm("Delete all versions of " + file.name + "?")) return;
         const r = await fetch("/files/" + file.id, {
           method: "DELETE",
-          headers: { Authorization: "Bearer " + token },
         });
         if (!r.ok) statusLine.textContent = "Delete failed";
         else await refresh();
@@ -132,7 +119,13 @@ async function add(file: File, fileId?: string, baseVersion = 0) {
   try {
     const start = performance.now();
     const manifest = await hash(file);
-    const key = JSON.stringify(["studio", fileId, file.name, manifest.sha256]);
+    const key = JSON.stringify([
+      account?.workspace,
+      account?.user,
+      fileId,
+      file.name,
+      manifest.sha256,
+    ]);
     progress.hidden = false;
     progress.max = file.size || 1;
     const saved = JSON.parse(localStorage.getItem(key) ?? "null");
@@ -142,7 +135,7 @@ async function add(file: File, fileId?: string, baseVersion = 0) {
       baseVersion,
       base: "",
       name: file.name,
-      token,
+
       manifest,
       read: ({ offset, size }) =>
         file.slice(offset, offset + size).arrayBuffer(),
@@ -187,13 +180,10 @@ drop.ondrop = (e) => {
 };
 get("#refresh").onclick = refresh;
 let editor = false;
-const me = await fetch("/me", {
-  headers: { Authorization: "Bearer " + token },
-});
-if (me.ok) {
-  const account = (await me.json()) as { user: string; role: string };
-  get("#identity").textContent = account.user + " · " + account.role;
+const account = await authenticate();
+if (account) {
   editor = account.role === "editor";
   choose.disabled = !editor;
+  get("#drop").hidden = !editor;
+  await refresh();
 }
-await refresh();

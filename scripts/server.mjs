@@ -1,12 +1,27 @@
-import { spawn } from "node:child_process";
+import { spawn, execFileSync } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { once } from "node:events";
-import { issue } from "../shared/token.ts";
+import { issue, signLink } from "../shared/token.ts";
 import { readFileSync } from "node:fs";
 const secret = readFileSync(".dev.vars", "utf8").trim().split("=")[1];
+export const browserLink = async (owner = false) =>
+  "http://localhost:8819/#" + encodeURIComponent(await signLink(secret, owner));
 export const token = await issue(secret, "alex", "studio");
 export const origin = "http://127.0.0.1:8819";
 export async function start(state = ".local/test-state") {
+  execFileSync(
+    "node_modules/.bin/wrangler",
+    [
+      "d1",
+      "execute",
+      "directory",
+      "--local",
+      "--persist-to",
+      state,
+      "--file=db/auth.sql",
+    ],
+    { stdio: "ignore" },
+  );
   const server = spawn(
     "node_modules/.bin/wrangler",
     [

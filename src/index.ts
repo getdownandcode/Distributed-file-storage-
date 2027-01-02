@@ -1,3 +1,4 @@
+import { authRoute } from "./passkeys";
 import type { Job } from "./jobs";
 import { authorize, type Bindings } from "./auth";
 export { WorkspaceDO } from "./workspace";
@@ -21,8 +22,22 @@ export default {
     if (origin && origin !== new URL(request.url).origin)
       return new Response("Cross-origin requests are blocked", { status: 403 });
     const id = crypto.randomUUID();
-    const member = await authorize(request, env);
+
     const path = new URL(request.url).pathname;
+    if (
+      request.method !== "GET" &&
+      !request.headers.get("Authorization")?.startsWith("Bearer ") &&
+      !origin
+    )
+      return new Response(null, { status: 403 });
+    const member = path.startsWith("/auth/")
+      ? await authRoute(request, env).catch((error) => {
+          if (error instanceof SyntaxError || error instanceof TypeError)
+            return Response.json({ error: "Invalid request" }, { status: 400 });
+          console.error("Authentication service unavailable", id);
+          return Response.json({ error: "Please retry" }, { status: 503 });
+        })
+      : await authorize(request, env);
     const upstream =
       member instanceof Response
         ? member
@@ -31,6 +46,7 @@ export default {
           : await env.WORKSPACES.getByName(member.workspace).fetch(request);
     const response = new Response(upstream.body, upstream);
     response.headers.set("X-Request-ID", id);
+    response.headers.set("Cache-Control", "private, no-store");
     console.log(
       JSON.stringify({
         id,

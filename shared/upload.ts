@@ -5,7 +5,7 @@ export interface Session {
 }
 interface Options {
   base: string;
-  token: string;
+  token?: string;
   name: string;
   manifest: Manifest;
   read: (part: Chunk) => Promise<ArrayBuffer>;
@@ -39,7 +39,7 @@ export async function upload(options: Options) {
     const response = await send(base + path, {
       method: "POST",
       headers: {
-        Authorization: "Bearer " + token,
+        ...(token ? { Authorization: "Bearer " + token } : {}),
         "Content-Type": "application/json",
       },
       body: JSON.stringify(input),
@@ -78,7 +78,7 @@ export async function upload(options: Options) {
         const before = performance.now();
         const result = await send(base + root + "/chunks/" + part.hash, {
           method: "PUT",
-          headers: { Authorization: "Bearer " + token },
+          headers: token ? { Authorization: "Bearer " + token } : undefined,
           body,
         }).catch(() => null);
         latencies.push(performance.now() - before);

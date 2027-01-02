@@ -1,10 +1,12 @@
+import { readSession } from "./sessions";
 import { verify } from "../shared/token";
 export type Bindings = Env & { TOKEN_SECRET: string };
 export async function authorize(request: Request, env: Bindings) {
-  const token =
-    request.headers.get("Authorization")?.match(/^Bearer (.+)$/)?.[1] ??
-    request.headers.get("Cookie")?.match(/(?:^|; *)session=([^;]+)/)?.[1];
-  const identity = token && (await verify(env.TOKEN_SECRET, token));
+  const auth = request.headers.get("Authorization");
+  const token = auth?.match(/^Bearer (.+)$/)?.[1];
+  const identity = auth
+    ? token && (await verify(env.TOKEN_SECRET, token))
+    : await readSession(request, env.DIRECTORY);
   if (!identity)
     return Response.json({ error: "Sign in again" }, { status: 401 });
   const { workspace, user } = identity;
@@ -17,5 +19,10 @@ export async function authorize(request: Request, env: Bindings) {
     .first<{ role: string }>();
   if (!member || (request.method !== "GET" && member.role !== "editor"))
     return Response.json({ error: "Access denied" }, { status: 403 });
-  return { ...identity, role: member.role };
+  return {
+    user,
+    workspace,
+    role: member.role,
+    ...("owner" in identity && identity.owner ? { owner: true } : {}),
+  };
 }

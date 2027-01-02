@@ -34,7 +34,7 @@ The metadata estimate ignores page layout, indexes, upload rows and job records.
 
 ## 5. API
 
-Use a signed bearer token or the demo cookie. Every API request verifies the identity and checks D1 membership. Viewers can read. Editors can also write. The API derives the workspace and object prefix. Static UI files are public.
+Use a signed bearer token or a browser session cookie. Every file request verifies the identity and checks D1 membership. Viewers can read. Editors can also write. The API derives the workspace and object prefix. Static UI files are public.
 
 | Method and path | Input or result |
 | --- | --- |
@@ -49,7 +49,7 @@ Use a signed bearer token or the demo cookie. Every API request verifies the ide
 | DELETE /files/:id | Hide the file and drop references for all its versions |
 | GET /metrics | Last 500 completed job latencies in milliseconds and cumulative dead-letter count |
 
-A new upload starts at base version zero. An update requires a known file and a positive base version. A 401 requires a fresh token, 403 denies access, 409 asks the uploader to recheck, 410 ends an expired session, 422 signals a checksum failure and 429 indicates throttling.
+A new upload starts at base version zero. An update requires a known file and a positive base version. A 401 requires signing in again, 403 denies access, 409 asks the uploader to recheck, 410 ends an expired session, 422 signals a checksum failure and 429 indicates throttling.
 
 ## 6. Data model
 
@@ -125,7 +125,7 @@ At 100 times the traffic, first separate heavy reads from metadata updates and p
 
 The local setup generates a signing secret. HMAC binds the user, workspace and expiry. D1 checks current membership even for a valid token. Hashes are validated and never accepted as full bucket paths. Workspace prefixes keep matching content separate across tenants. File names render as text.
 
-Use trusted files on loopback. The script-readable token and cookie, local demo identity, unencrypted HTTP and local state are learning conveniences. Real deployment needs secure sessions, origin checks, quotas, TLS, monitoring and a recovery plan. The disk scripts check test budgets. They do not enforce a continuous storage quota on interactive uploads.
+Use trusted files on loopback. Local HTTP and hosted HTTPS use separate cookies and signing keys. The Worker blocks cross-origin writes. Disk checks cover test budgets, with no continuous quota on interactive local uploads.
 
 ## 14. Observability
 
@@ -149,10 +149,26 @@ The movie insertion sent 7,131,790 of 584,819,157 bytes. The 1,500,000,000-byte 
 
 ## 17. Authentication walkthrough
 
-1. The owner's Mac signs a one-hour JWT using the private hosted key. Local development uses a separate secret. A JWT is a signed identity statement. Its contents are readable, so it must never contain the signing key or personal secrets.
-2. The browser receives the token in the link fragment and clears the fragment. It uses a bearer header for API calls and a same-site cookie for video requests.
-3. The Worker uses [jose](../shared/token.ts) to verify HS256, issuer, audience, token type, issuance time and expiration. Missing or invalid credentials return 401.
-4. The Worker checks the signed user and workspace against D1 on every request. It looks up the current role there. Removing membership blocks a previously valid token with 403. Only editors can write.
-5. The authorized workspace selects the Durable Object. A client cannot choose a different workspace by changing the request path.
+![Passkey sign-in](diagrams/08-authentication.svg)
 
-This is owner-issued authentication. It does not provide public registration or identity-provider login. A copied link grants access until expiry. There is no per-token revocation list. Removing membership blocks all sessions for that workspace user. Cloudflare Access was left inactive because its checkout required authorization for potential overages.
+[Edit in Excalidraw](diagrams/08-authentication.excalidraw) · [Browser](../web/auth.ts) · [Worker](../src/passkeys.ts) · [Sessions](../src/sessions.ts) · [D1 tables](../db/auth.sql)
+
+### First visit
+
+The workspace is invitation-only. The Mac shortcut signs a five-minute [JWT](../shared/token.ts) and opens it in the URL fragment. The browser clears the fragment and posts the token to `/auth/exchange`. The Worker checks the signature, issuer, audience and lifetime. A unique insert into `used_links` lets only one request redeem the link, even if two arrive together.
+
+The shortcut grants Alex permission to manage sign-in. A guest link grants only file access as Alex or Sam. On an owner session, **Add passkey** calls `/auth/register/options` and `/auth/register/verify`. The Worker ties the challenge to that session and stores the verified public key in `passkeys`. The device handles the private key and user verification.
+
+### Returning with a passkey
+
+1. The browser posts to `/auth/login/options`. D1 stores a random challenge for two minutes in `auth_challenges`. A cookie identifies the challenge.
+2. The user approves the device prompt. The browser submits the signed response to `/auth/login/verify`.
+3. The Worker consumes the challenge once. SimpleWebAuthn verifies the origin, relying party ID, challenge, signature and user verification. The Worker checks that the passkey and membership still exist before issuing a session.
+4. The browser gets a random one-hour HttpOnly, SameSite=Strict cookie with Secure on HTTPS. D1 keeps only a hash of the session identifier. Native video requests use the same cookie.
+5. For each file request, the Worker reads the current role from `members`. Viewers can read and editors can write. The workspace selects the Durable Object. A passkey login grants file access only.
+
+### Sign-out and recovery
+
+`/auth/logout` deletes the current session. The owner shortcut enables `/auth/reset`, which removes the member’s passkeys and browser sessions for that workspace. See [recovery and guest access](../HOSTING.md). Separate one-hour bearer JWTs serve API scripts. Their audience differs from a login link’s. Reset does not cancel these tokens or unused links. Removing membership blocks file access immediately.
+
+Cloudflare Access checkout required accepting potential charges, so this lab uses the existing Worker and D1. There is no public registration or email recovery. Protect the signing key on the Mac. Run `npm run passkeys` with Chrome installed to exercise registration, sign-in, sign-out and revocation with a virtual authenticator in local test storage.

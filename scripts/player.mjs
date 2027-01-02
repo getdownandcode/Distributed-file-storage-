@@ -1,6 +1,6 @@
 import { chromium } from "playwright-core";
 import assert from "node:assert/strict";
-import { origin, start, token } from "./server.mjs";
+import { browserLink, start } from "./server.mjs";
 const stop = await start();
 try {
   const browser = await chromium.launch({ channel: "chrome", headless: true });
@@ -10,8 +10,8 @@ try {
     page.on("console", (msg) => {
       if (msg.type() === "error") console.error(msg.text());
     });
-    const login = origin + "/#" + encodeURIComponent(token);
-    await page.goto(login);
+
+    await page.goto(await browserLink());
     await page.locator("#choose:enabled").waitFor({ timeout: 8000 });
     await page.locator("input").setInputFiles("data/movie.mp4");
     await page.waitForFunction(
@@ -27,7 +27,7 @@ try {
     console.log(message);
     assert.match(message, /^Saved/);
     const viewer = await browser.newPage();
-    await viewer.goto(login);
+    await viewer.goto(await browserLink());
     await viewer
       .locator(".row")
       .filter({ hasText: "movie.mp4" })

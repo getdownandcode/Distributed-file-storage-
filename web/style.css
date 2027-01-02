@@ -190,3 +190,69 @@ summary {
 .row button {
   font-size: 14px;
 }
+#login {
+  width: min(420px, 92%);
+  margin: clamp(40px, 10vh, 120px) auto;
+  padding: 38px 32px 24px;
+  text-align: center;
+  background: white;
+  border: 1px solid #dce4ef;
+  border-radius: 18px;
+  box-shadow: 0 12px 42px #1834650a;
+}
+#login h1 {
+  font-size: 28px;
+  letter-spacing: -1px;
+  margin: 14px 0 8px;
+}
+#login p {
+  font-size: 15px;
+  line-height: 1.55;
+}
+#login b {
+  display: inline;
+  font-size: inherit;
+  letter-spacing: 0;
+}
+#signin {
+  width: 100%;
+  padding: 14px;
+}
+#notice,
+#security-status {
+  font-size: 14px;
+  margin-top: 14px;
+  color: #844213;
+}
+#login details {
+  border: 0;
+  padding: 10px 0 0;
+  font-size: 14px;
+  color: #38517b;
+}
+#login details p,
+#security p {
+  margin: 14px 0;
+  font-size: 14px;
+}
+#security {
+  margin-top: 20px;
+  font-size: 15px;
+}
+#reset {
+  color: #9d362b;
+}
+@media (max-width: 520px) {
+  header span {
+    display: none;
+  }
+  header div {
+    gap: 6px;
+  }
+  #login {
+    padding: 28px 18px;
+  }
+  #identity {
+    font-size: 12px;
+  }
+}

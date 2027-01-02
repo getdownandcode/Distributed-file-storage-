@@ -12,7 +12,7 @@ for (const document of documents) {
   for (const [, href] of read(document).matchAll(/\]\(([^)]+)\)/g)) {
     if (href.startsWith("https://")) continue;
     assert.ok(
-      existsSync(resolve(dirname(document), href)),
+      existsSync(resolve(dirname(document), href.split("#")[0])),
       document + " links to missing " + href,
     );
     links++;
@@ -22,7 +22,7 @@ const dir = "docs/diagrams/";
 const drawings = readdirSync(dir).filter((name) =>
   name.endsWith(".excalidraw"),
 );
-assert.equal(drawings.length, 7);
+assert.equal(drawings.length, 8);
 for (const name of drawings) {
   const scene = JSON.parse(read(dir + name));
   const svg = name.replace(".excalidraw", ".svg");
